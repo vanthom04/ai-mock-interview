@@ -1,0 +1,8 @@
+node_modules
+dist
+migrations
+coverage
+.tmp
+*.tsbuildinfo
+pnpm-lock.yaml
+.env.*

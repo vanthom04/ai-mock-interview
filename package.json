@@ -1,0 +1,43 @@
+{
+  "name": "ai-mock-interview",
+  "description": "Web app luyện phỏng vấn IT bằng giọng nói với AI",
+  "keywords": [],
+  "type": "module",
+  "version": "0.1.0",
+  "contributors": [
+    "Chu Văn Thơm <vanthom04.dev@gmail.com>",
+    "Nguyễn Văn Hiền"
+  ],
+  "license": "UNLICENSED",
+  "private": true,
+  "scripts": {
+    "dev": "pnpm --parallel --filter api --filter web dev",
+    "build": "pnpm -r --if-present build",
+    "lint": "pnpm -r lint",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r --if-present test",
+    "format": "prettier --write ."
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@vitest/eslint-plugin": "^1.6.28",
+    "eslint": "^10.14.0",
+    "eslint-config-prettier": "^10.1.8",
+    "eslint-plugin-unicorn": "^80.0.0",
+    "prettier": "^3.9.10",
+    "prettier-plugin-tailwindcss": "^0.8.1",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.72.2"
+  },
+  "devEngines": {
+    "packageManager": {
+      "name": "pnpm",
+      "version": "12.21.0",
+      "onFail": "download"
+    }
+  },
+  "engines": {
+    "node": ">=22.x"
+  },
+  "packageManager": "pnpm@12.21.0"
+}

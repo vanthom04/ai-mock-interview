@@ -1,0 +1,8 @@
+{
+  "files": [],
+  "references": [{ "path": "./tsconfig.app.json" }, { "path": "./tsconfig.node.json" }],
+  "compilerOptions": {
+    // shadcn CLI chỉ đọc file này để tìm alias, thiếu thì nó tạo thư mục "@" thật
+    "paths": { "@/*": ["./src/*"] }
+  }
+}
