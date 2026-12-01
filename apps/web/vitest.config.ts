@@ -1,6 +1,10 @@
-import { defineConfig } from "vitest/config"
+import { defineConfig } from "vitest/config";
 
 export default defineConfig({
-  resolve: { alias: [{ find: "@", replacement: "/src" }] },
-  test: { environment: "node", include: ["src/**/*.test.ts"] }
-})
+  test: {
+    environment: "jsdom",
+    setupFiles: ["./src/test/setup.ts"],
+    include: ["src/**/*.test.{ts,tsx}"],
+    clearMocks: true,
+  },
+});

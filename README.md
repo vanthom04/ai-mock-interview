@@ -4,7 +4,7 @@ Web app luyện phỏng vấn IT bằng giọng nói. Bạn tải CV (bắt bu�
 
 Đây là đồ án tốt nghiệp tại UIT (GVHD: ThS. Nguyễn Thành Luân), thực hiện từ 05/11/2026 đến 17/01/2027.
 
-> Trạng thái: đang ở Sprint 0. Khung monorepo, API (auth, kết nối DB và storage, envelope response) và web (router, gọi thử API) đã chạy được. Các tính năng phỏng vấn chưa làm, xem [roadmap](docs/roadmap.md).
+> Trạng thái: đang ở Sprint 0. Khung monorepo, API (auth, kết nối DB và storage, envelope response) và web Next.js đã được dựng. Các tính năng nghiệp vụ phía API vẫn đang phát triển, xem [roadmap](docs/roadmap.md).
 
 ## Tính năng dự kiến
 
@@ -19,10 +19,10 @@ Web app luyện phỏng vấn IT bằng giọng nói. Bạn tải CV (bắt bu�
 | Phần       | Dùng gì                                                                 |
 | ---------- | ----------------------------------------------------------------------- |
 | Backend    | Node.js, Fastify 5, TypeBox, Drizzle ORM, `jose` (kiểm tra JWT)         |
-| Frontend   | React 19, Vite, Tailwind CSS 4, TanStack Query, React Router            |
+| Frontend   | Next.js App Router, React 19, Tailwind CSS 4                            |
 | Hạ tầng    | Neon: PostgreSQL, Auth (Better Auth) và Object Storage (S3-compatible)  |
 | Dùng chung | `packages/contracts`: schema TypeBox cho request/response, mã lỗi, enum |
-| Công cụ    | TypeScript 6, pnpm workspaces, ESLint 10, Prettier, Vitest, tsdown      |
+| Công cụ    | TypeScript 6, pnpm workspaces, ESLint 10, Prettier, Vitest, Playwright, tsdown |
 
 Nhà cung cấp LLM, STT và TTS chưa chốt, sẽ quyết định sau spike ở tuần 2 ([ADR-0001](docs/adr/0001-chon-provider-ai.md)).
 
@@ -46,7 +46,7 @@ Cách tạo project Neon, ý nghĩa từng biến môi trường và các lệnh
 ```
 apps/
   api/            Fastify backend
-  web/            React SPA
+  web/            Next.js frontend
 packages/
   contracts/      schema và type dùng chung giữa api và web
 docs/             tài liệu thiết kế, ADR

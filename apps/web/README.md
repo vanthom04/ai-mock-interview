@@ -1,50 +1,58 @@
 # @mock-interview/web
 
-Giao diện của AI Mock Interview: React 19, Vite, Tailwind CSS 4, TanStack Query, React Router. Có bật React Compiler.
+InterviewLab frontend built with Next.js App Router, React 19, TypeScript and
+Tailwind CSS 4. It lives in the pnpm workspace alongside `apps/api` and
+`packages/contracts`. Requires Node.js >=22.22.2 and pnpm 12.21.0.
 
 ## Chạy
 
-Chạy từ thư mục gốc cùng với API bằng `pnpm dev`, hoặc riêng web:
+Từ thư mục gốc:
 
-```bash
-pnpm dev       # http://localhost:5173
-pnpm build     # tsc -b rồi vite build
-pnpm preview
-pnpm lint
-pnpm test       # Vitest, hiện test api-client
-pnpm typecheck
+```sh
+pnpm install
+pnpm --filter @mock-interview/web dev
 ```
 
-Vite proxy mọi request `/api` sang `http://localhost:3000`, nên khi dev không cần cấu hình CORS hay URL API. Cần API đang chạy thì trang chủ mới hiện được trạng thái kết nối.
+Web chạy ở `http://127.0.0.1:5173`. Để chạy đồng thời FE và API, cấu hình
+`apps/api/.env` theo `apps/api/.env.example`, sau đó chạy `pnpm dev`.
+
+Next.js chuyển tiếp `/api/*` sang API. Mặc định đích là
+`http://127.0.0.1:3000`; có thể đổi bằng `API_PROXY_ORIGIN`.
 
 ## Cấu trúc
 
-```
+```text
 src/
-  main.tsx          điểm vào, render <Providers />
-  routes/
-    router.tsx      khai báo route
-  components/
-    providers.tsx   QueryClientProvider và RouterProvider
-    ui/             component shadcn (button.tsx)
-  features/         code theo tính năng (chưa có)
-  pages/            mỗi trang một file (hiện có home-page.tsx)
-  lib/
-    api-client.ts   gọi API, kiểm tra response bằng schema trong contracts
-    utils.ts        cn() gộp class Tailwind
-  globals.css       Tailwind
+  app/                 Next.js routes và layouts
+  features/            UI, model, state và service theo nghiệp vụ
+  shared/              design tokens, UI dùng chung, i18n và API client
+  assets/              font cục bộ
+e2e/                   Playwright critical flows
 ```
 
-Alias `@/` trỏ tới `src/`.
+`src/shared/api/api-client.ts` gọi API và kiểm tra response bằng schema ở
+`@mock-interview/contracts`. Form, transcript và phiên luyện vẫn dùng dữ liệu
+mock khi API nghiệp vụ tương ứng chưa được triển khai.
 
-## Gọi API
+## Kiểm tra
 
-Dùng hàm trong `lib/api-client.ts` kết hợp `useQuery` hoặc `useMutation`. Response được kiểm tra bằng schema từ `@mock-interview/contracts`, nên khi API đổi dạng response thì lỗi lộ ra ở đây thay vì ở chỗ render. Trang chủ gọi `fetchHealthz` làm ví dụ.
+```sh
+pnpm --filter @mock-interview/web typecheck
+pnpm --filter @mock-interview/web lint
+pnpm --filter @mock-interview/web test
+pnpm --filter @mock-interview/web test:e2e
+pnpm --filter @mock-interview/web build
+```
 
-## Biến môi trường
+Các lệnh workspace `pnpm build`, `pnpm lint`, `pnpm typecheck` và `pnpm test`
+chạy trên tất cả package có khai báo script tương ứng.
 
-Dự kiến dùng `VITE_NEON_AUTH_URL` (cùng giá trị với `NEON_AUTH_URL` của API) khi thêm đăng nhập. Hiện chưa có code nào đọc biến này.
+## Mock và giới hạn hiện tại
 
-## Lint
-
-Config mở rộng từ `eslint.config.mjs` ở thư mục gốc, thêm rule cho React hooks, React Refresh và TanStack Query. Chưa dùng `eslint-plugin-react` và `jsx-a11y` vì chưa hỗ trợ ESLint 10.
+- Đăng nhập hiện là tài khoản demo phía trình duyệt; chưa nối Neon Auth.
+- CV, câu hỏi phỏng vấn, transcript và báo cáo dùng mock; CV không gửi tới API.
+- Nhận dạng giọng nói dùng Web Speech API do trình duyệt cung cấp. Ứng dụng
+  không lưu bản ghi âm trên máy chủ; việc xử lý âm thanh có thể tùy thuộc dịch
+  vụ nhận dạng của trình duyệt.
+- API hiện mới có health check và thông tin user; các endpoint nghiệp vụ xem
+  trong `docs/api.md` vẫn đang được lên kế hoạch.
