@@ -67,10 +67,31 @@ export class ConflictError extends AppError {
   }
 }
 
+/** 409 — Chưa tạo hồ sơ nên chưa dùng được chức năng */
+export class ProfileRequiredError extends AppError {
+  constructor(message = "Create your profile first") {
+    super(409, "PROFILE_REQUIRED", message)
+  }
+}
+
 /** 410 — Resource đã bị xoá vĩnh viễn, không thể khôi phục */
 export class GoneError extends AppError {
   constructor(resource: string) {
     super(410, "GONE", `${resource} has been permanently deleted`)
+  }
+}
+
+/** 422 — CV phân tích lỗi nên không dùng để phỏng vấn được */
+export class CvParseFailedError extends AppError {
+  constructor(message = "CV could not be parsed") {
+    super(422, "CV_PARSE_FAILED", message)
+  }
+}
+
+/** 422 — Không phải PDF/DOCX hợp lệ */
+export class CvInvalidTypeError extends AppError {
+  constructor(message = "Only PDF or DOCX files are accepted") {
+    super(422, "CV_INVALID_TYPE", message)
   }
 }
 
@@ -117,6 +138,13 @@ export class ServiceUnavailableError extends AppError {
 export class GatewayTimeoutError extends AppError {
   constructor(service: string) {
     super(504, "GATEWAY_TIMEOUT", `Upstream service '${service}' timed out`)
+  }
+}
+
+/** 504 — Nhà cung cấp AI không trả lời kịp */
+export class AiProviderTimeoutError extends AppError {
+  constructor(message = "AI provider timed out") {
+    super(504, "AI_PROVIDER_TIMEOUT", message)
   }
 }
 

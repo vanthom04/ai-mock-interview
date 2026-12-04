@@ -1,0 +1,97 @@
+import { describe, expect, it, vi } from "vitest"
+
+import { createGeminiLlm } from "@/ai/adapters/gemini/gemini-llm"
+
+const summary = {
+  title: null,
+  responsibilities: ["Viết API"],
+  requiredSkills: ["Node.js"],
+  niceToHave: [],
+  seniorityHints: []
+}
+
+const reply = (text: string, finishReason = "STOP") =>
+  new Response(
+    JSON.stringify({
+      candidates: [{ finishReason, content: { parts: [{ text }] } }],
+      modelVersion: "gemini-test-001"
+    })
+  )
+
+const setup = (...responses: Response[]) => {
+  const fetchFn = vi.fn<typeof fetch>()
+  for (const response of responses) fetchFn.mockResolvedValueOnce(response)
+  const llm = createGeminiLlm({ apiKey: "secret-key", model: "gemini-test", fetchFn })
+  const requestBody = (call: number) =>
+    JSON.parse(fetchFn.mock.calls[call]?.[1]?.body as string) as {
+      systemInstruction: { parts: { text: string }[] }
+      contents: { role: string; parts: { text: string }[] }[]
+      generationConfig: Record<string, unknown>
+    }
+  return { llm, fetchFn, requestBody }
+}
+
+describe("Gemini LLM", () => {
+  it("gửi JD tách khỏi chỉ dẫn, khóa nằm ở header, trả kết quả đúng schema", async () => {
+    const { llm, fetchFn, requestBody } = setup(reply(JSON.stringify(summary)))
+
+    const result = await llm.summarizeJd("NỘI DUNG JD")
+
+    expect(result).toEqual({ data: summary, modelId: "gemini-test-001", promptVersion: "v1" })
+    const [url, init] = fetchFn.mock.calls[0] ?? []
+    expect(url).toBe(
+      "https://generativelanguage.googleapis.com/v1beta/models/gemini-test:generateContent"
+    )
+    expect(new Headers(init?.headers).get("x-goog-api-key")).toBe("secret-key")
+    const body = requestBody(0)
+    expect(body.contents[0]?.parts[0]?.text).toContain("NỘI DUNG JD")
+    expect(body.systemInstruction.parts[0]?.text).not.toContain("NỘI DUNG JD")
+    expect(body.generationConfig).toMatchObject({
+      responseMimeType: "application/json",
+      responseJsonSchema: { type: "object" }
+    })
+  })
+
+  it.each([
+    ["không phải JSON", reply("xin chào")],
+    ["sai schema", reply(JSON.stringify({ title: 1 }))],
+    ["bị cắt giữa chừng", reply(JSON.stringify(summary), "MAX_TOKENS")]
+  ])("cho sửa một lần khi output %s", async (_name, bad) => {
+    const { llm, fetchFn, requestBody } = setup(bad, reply(JSON.stringify(summary)))
+
+    await expect(llm.summarizeJd("JD")).resolves.toMatchObject({ data: summary })
+
+    expect(fetchFn).toHaveBeenCalledTimes(2)
+    expect(requestBody(1).contents[0]?.parts[1]?.text).toContain("không hợp lệ")
+  })
+
+  it("bỏ cuộc sau lần sửa, thông báo lỗi không chứa nội dung", async () => {
+    const { llm, fetchFn } = setup(reply("BÍ MẬT"), reply("BÍ MẬT"))
+
+    const error = await llm.summarizeJd("BÍ MẬT").catch((caught: unknown) => caught)
+
+    expect(error).toMatchObject({ statusCode: 502, code: "BAD_GATEWAY" })
+    expect((error as Error).message).not.toContain("BÍ MẬT")
+    expect(fetchFn).toHaveBeenCalledTimes(2)
+  })
+
+  it("báo 502 kèm mã HTTP khi Gemini từ chối, không gọi lại", async () => {
+    const { llm, fetchFn } = setup(new Response("{}", { status: 429 }))
+
+    await expect(llm.summarizeJd("JD")).rejects.toMatchObject({
+      statusCode: 502,
+      message: expect.stringContaining("429")
+    })
+    expect(fetchFn).toHaveBeenCalledTimes(1)
+  })
+
+  it("báo AI_PROVIDER_TIMEOUT khi quá thời gian chờ", async () => {
+    const { llm, fetchFn } = setup()
+    fetchFn.mockRejectedValue(new DOMException("timeout", "TimeoutError"))
+
+    await expect(llm.analyzeCv("CV")).rejects.toMatchObject({
+      statusCode: 504,
+      code: "AI_PROVIDER_TIMEOUT"
+    })
+  })
+})

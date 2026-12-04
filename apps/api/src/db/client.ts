@@ -2,7 +2,7 @@ import postgres from "postgres"
 import { drizzle } from "drizzle-orm/postgres-js"
 
 import { env } from "@/config/env"
-// import * as schema from "./schema"
+import * as schema from "./schema"
 
 const client = postgres(env.DATABASE_URL, {
   max: env.NODE_ENV === "production" ? 20 : 5,
@@ -10,10 +10,8 @@ const client = postgres(env.DATABASE_URL, {
   connect_timeout: 10 // giây
 })
 
-export const db = drizzle({
-  client,
-  logger: env.NODE_ENV === "development"
-})
+// Không bật logger của Drizzle: nó in cả tham số, tức nội dung CV/JD và hồ sơ người dùng
+export const db = drizzle({ client, schema })
 
 export const pingDatabase = async (): Promise<boolean> => {
   try {

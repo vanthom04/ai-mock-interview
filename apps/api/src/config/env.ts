@@ -9,6 +9,7 @@ const EnvSchema = Type.Object({
   // === Server ===
   HOST: Type.String({ default: "0.0.0.0" }),
   PORT: Type.Integer({ minimum: 1, maximum: 65535, default: 3000 }),
+  TRUSTED_PROXY_CIDRS: Type.String({ default: "" }),
 
   // === Cors (cách nhau bằng dấu phẩy) ===
   CORS_ORIGIN: Type.String({ default: "http://localhost:5173" }),
@@ -39,7 +40,12 @@ const EnvSchema = Type.Object({
   RATE_LIMIT_WINDOW: Type.String({ default: "1 minute" }),
 
   // === Swagger ===
-  SWAGGER_ENABLED: Type.Boolean({ default: true })
+  SWAGGER_ENABLED: Type.Boolean({ default: true }),
+
+  // === AI ===
+  // Để trống thì dùng adapter giả (không cho phép ở production)
+  GEMINI_API_KEY: Type.String({ default: "" }),
+  GEMINI_MODEL: Type.String({ default: "gemini-3.6-flash" })
 })
 
 // Pipeline tường minh: áp default -> ép kiểu chuỗi -> bỏ biến thừa -> kiểm tra.
@@ -60,7 +66,10 @@ if (!Value.Check(EnvSchema, candidate)) {
 
 export const env = {
   ...candidate,
-  CORS_ORIGIN: candidate.CORS_ORIGIN.split(",").map((origin) => origin.trim())
+  CORS_ORIGIN: candidate.CORS_ORIGIN.split(",").map((origin) => origin.trim()),
+  TRUSTED_PROXY_CIDRS: candidate.TRUSTED_PROXY_CIDRS.split(",")
+    .map((proxy) => proxy.trim())
+    .filter(Boolean)
 }
 
 export type Env = typeof env
