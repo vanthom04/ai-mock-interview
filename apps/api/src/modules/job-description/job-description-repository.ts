@@ -8,9 +8,13 @@ export const createJobDescriptionRepository = (database: typeof db) => ({
   // Luôn lọc theo chủ sở hữu: JD của người khác coi như không tồn tại
   async findOwned(jdId: string, userId: string) {
     const [jobDescription] = await database
-      .select({ id: jobDescriptions.id })
+      .select({
+        id: jobDescriptions.id,
+        summary: jobDescriptions.summary
+      })
       .from(jobDescriptions)
       .where(and(eq(jobDescriptions.id, jdId), eq(jobDescriptions.userId, userId)))
+
     return jobDescription
   },
 

@@ -132,17 +132,21 @@ Cần kiểm tra response lúc chạy thì dùng `Value.Check` với schema tron
 
 ## 5. Endpoint
 
-| Method | Đường dẫn                  | Auth  | Mô tả                      |
-| ------ | -------------------------- | ----- | -------------------------- |
-| GET    | `/api/v1/healthz`          | Không | Trạng thái API và database |
-| GET    | `/api/v1/users/me`         | Có    | Tài khoản, lấy từ JWT      |
-| GET    | `/api/v1/users/me/profile` | Có    | Hồ sơ của người dùng       |
-| PUT    | `/api/v1/users/me/profile` | Có    | Tạo hoặc cập nhật hồ sơ    |
-| POST   | `/api/v1/job-descriptions` | Có    | Tạo JD kèm tóm tắt         |
-| POST   | `/api/v1/interviews`       | Có    | Tạo phiên phỏng vấn        |
-| POST   | `/api/v1/cvs`              | Có    | Upload CV                  |
-| GET    | `/api/v1/cvs/:cvId`        | Có    | Trạng thái và hồ sơ CV     |
-| DELETE | `/api/v1/cvs/:cvId`        | Có    | Xóa CV                     |
+| Method | Đường dẫn                                     | Auth  | Mô tả                      |
+| ------ | --------------------------------------------- | ----- | -------------------------- |
+| GET    | `/api/v1/healthz`                             | Không | Trạng thái API và database |
+| GET    | `/api/v1/users/me`                            | Có    | Tài khoản, lấy từ JWT      |
+| GET    | `/api/v1/users/me/profile`                    | Có    | Hồ sơ của người dùng       |
+| PUT    | `/api/v1/users/me/profile`                    | Có    | Tạo hoặc cập nhật hồ sơ    |
+| POST   | `/api/v1/job-descriptions`                    | Có    | Tạo JD kèm tóm tắt         |
+| POST   | `/api/v1/interviews`                          | Có    | Tạo phiên phỏng vấn        |
+| GET    | `/api/v1/interviews/:id`                      | Có    | Trạng thái phiên           |
+| POST   | `/api/v1/interviews/:id/start`                | Có    | Bắt đầu phiên              |
+| POST   | `/api/v1/interviews/:id/turns/:turnId/answer` | Có    | Trả lời một câu            |
+| POST   | `/api/v1/interviews/:id/finish`               | Có    | Kết thúc phiên             |
+| POST   | `/api/v1/cvs`                                 | Có    | Upload CV                  |
+| GET    | `/api/v1/cvs/:cvId`                           | Có    | Trạng thái và hồ sơ CV     |
+| DELETE | `/api/v1/cvs/:cvId`                           | Có    | Xóa CV                     |
 
 ### GET /healthz
 
@@ -298,9 +302,45 @@ export const deleteCv = async (token: string, cvId: string) => {
 }
 ```
 
+### Phiên phỏng vấn text
+
+Bốn endpoint đều trả cùng một kiểu `InterviewState` (contracts). Câu đang chờ trả lời là lượt có `status: "AWAITING_ANSWER"`.
+
+```ts
+import type { InterviewState } from "@mock-interview/contracts"
+
+const post = (token: string, path: string, body?: object) =>
+  apiFetch<InterviewState>(path, token, {
+    method: "POST",
+    // start và finish không có body: đừng gửi Content-Type JSON
+    ...(body ? { body: JSON.stringify(body) } : {})
+  })
+
+export const getInterview = (token: string, id: string) =>
+  apiFetch<InterviewState>(`/interviews/${id}`, token)
+export const startInterview = (token: string, id: string) => post(token, `/interviews/${id}/start`)
+export const answerTurn = (token: string, id: string, turnId: string, answerText: string) =>
+  post(token, `/interviews/${id}/turns/${turnId}/answer`, { answerText })
+export const finishInterview = (token: string, id: string) =>
+  post(token, `/interviews/${id}/finish`)
+```
+
+- `start` và `answer` chờ AI, có thể mất vài chục giây: khóa nút gửi và hiện trạng thái đang chờ.
+- `status` khác `IN_PROGRESS` nghĩa là phiên đã đóng. Hiện phiên dừng ở `COMPLETING` vì chưa có báo cáo.
+- `endsAt` là hạn của phiên. Server không tự đóng đúng giờ: hết giờ thì web gọi `finish`.
+- `answerText` tối đa `ANSWER_MAX_LENGTH` (5000) ký tự.
+- AI lỗi thì server dùng câu hỏi dự phòng, phiên vẫn chạy.
+- Tải lại trang hoặc nhận `409`: gọi `getInterview` để đồng bộ.
+
+| Lỗi                         | Khi nào                                                            |
+| --------------------------- | ------------------------------------------------------------------ |
+| `409 SESSION_INVALID_STATE` | CV còn đang xử lý, phiên đã kết thúc, hoặc câu hỏi đã được trả lời |
+| `409 CONFLICT`              | Đang có phiên khác `IN_PROGRESS`, cần `finish` phiên đó trước      |
+| `429 TOO_MANY_REQUESTS`     | Đã bắt đầu 3 phiên trong ngày (giờ Việt Nam)                       |
+
 ## 6. Chưa có
 
-Bắt đầu và kết thúc phiên, WebSocket, báo cáo và lịch sử **chưa làm**, gọi sẽ nhận 404. Xem danh sách dự kiến ở [api.md](api.md).
+WebSocket, voice, báo cáo và lịch sử **chưa làm**, gọi sẽ nhận 404. Xem danh sách dự kiến ở [api.md](api.md).
 
 ## Khi thêm endpoint mới (backend)
 

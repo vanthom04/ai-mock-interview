@@ -4,9 +4,9 @@ Web app luyện phỏng vấn IT bằng giọng nói. Bạn tải CV (bắt bu�
 
 Đây là đồ án tốt nghiệp tại UIT (GVHD: ThS. Nguyễn Thành Luân), thực hiện từ 05/11/2026 đến 17/01/2027.
 
-> Trạng thái: đang ở Sprint 0. Khung monorepo, API (auth, kết nối DB và storage, envelope response) và web Next.js đã được dựng. Các tính năng nghiệp vụ phía API vẫn đang phát triển, xem [roadmap](docs/roadmap.md).
+> Trạng thái (04/12/2026): API đã có hồ sơ, CV, JD và phiên phỏng vấn dạng text. Voice, báo cáo và lịch sử chưa làm. Web chạy bằng dữ liệu mock, chưa nối API. Xem [roadmap](docs/roadmap.md).
 
-## Tính năng dự kiến
+## Tính năng mục tiêu
 
 - Tải CV PDF/DOCX và trích xuất profile ứng viên
 - Phỏng vấn Technical, Behavioral hoặc Mixed cho vị trí Backend, Frontend, Fullstack, bằng tiếng Việt hoặc tiếng Anh
@@ -16,28 +16,31 @@ Web app luyện phỏng vấn IT bằng giọng nói. Bạn tải CV (bắt bu�
 
 ## Công nghệ
 
-| Phần       | Dùng gì                                                                 |
-| ---------- | ----------------------------------------------------------------------- |
-| Backend    | Node.js, Fastify 5, TypeBox, Drizzle ORM, `jose` (kiểm tra JWT)         |
-| Frontend   | Next.js App Router, React 19, Tailwind CSS 4                            |
-| Hạ tầng    | Neon: PostgreSQL, Auth (Better Auth) và Object Storage (S3-compatible)  |
-| Dùng chung | `packages/contracts`: schema TypeBox cho request/response, mã lỗi, enum |
+| Phần       | Dùng gì                                                                        |
+| ---------- | ------------------------------------------------------------------------------ |
+| Backend    | Node.js, Fastify 5, TypeBox, Drizzle ORM, `jose` (kiểm tra JWT)                |
+| Frontend   | Next.js App Router, React 19, Tailwind CSS 4                                   |
+| Hạ tầng    | Neon: PostgreSQL, Auth (Better Auth) và Object Storage (S3-compatible)         |
+| Dùng chung | `packages/contracts`: schema TypeBox cho request/response, mã lỗi, enum        |
 | Công cụ    | TypeScript 6, pnpm workspaces, ESLint 10, Prettier, Vitest, Playwright, tsdown |
 
-Nhà cung cấp LLM, STT và TTS chưa chốt, sẽ quyết định sau spike ở tuần 2 ([ADR-0001](docs/adr/0001-chon-provider-ai.md)).
+LLM đang dùng Gemini (gọi qua REST). STT và TTS chưa chốt ([ADR-0001](docs/adr/0001-chon-provider-ai.md)).
 
 ## Chạy thử
 
-Cần Node.js ≥ 22, pnpm và một project Neon (không cần Docker).
+Cần Node.js ≥ 22.22.2, pnpm và một project Neon (không cần Docker).
 
 ```bash
 pnpm install
-cp apps/api/.env.example apps/api/.env   # điền thông tin Neon
+cp apps/api/.env.example apps/api/.env   # điền thông tin Neon, khóa Gemini nếu có
+pnpm --filter api db:migrate             # tạo bảng trên branch Neon của bạn
 pnpm dev
 ```
 
 - Web: http://localhost:5173
 - API: http://localhost:3000, Swagger UI ở `/docs`
+
+Không có `GEMINI_API_KEY` thì API trả dữ liệu mẫu. Khóa gói miễn phí chỉ nên dùng với CV/JD hư cấu.
 
 Cách tạo project Neon, ý nghĩa từng biến môi trường và các lệnh khác nằm trong [docs/getting-started.md](docs/getting-started.md).
 

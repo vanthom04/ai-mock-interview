@@ -18,75 +18,42 @@
 
 ## Lint và format
 
-- ESLint 10 (flat config) ở `eslint.config.mjs`, dùng `strictTypeChecked` và `stylisticTypeChecked` của typescript-eslint, thêm `eslint-plugin-unicorn` (chỉ rule đặt tên file) và `@vitest/eslint-plugin` cho thư mục test. Web mở rộng từ config gốc, thêm rule của React hooks, React Refresh và TanStack Query.
+- ESLint 10 (flat config) ở `eslint.config.mjs`, dùng `strictTypeChecked` và `stylisticTypeChecked` của typescript-eslint, thêm `eslint-plugin-unicorn` (chỉ rule đặt tên file) và `@vitest/eslint-plugin` cho thư mục test. Web có config riêng dựa trên `eslint-config-next`.
 - Script lint chạy với `--max-warnings 0`, nên cảnh báo cũng làm fail.
-- Prettier (`prettier.config.mjs`): không dấu chấm phẩy, nháy kép, rộng 100 ký tự, không trailing comma.
-- Chưa dùng `eslint-plugin-react` và `eslint-plugin-jsx-a11y` vì hai plugin này chưa hỗ trợ ESLint 10.
+- Prettier (`prettier.config.mjs`): không dấu chấm phẩy, nháy kép, rộng 100 ký tự, không trailing comma. Mã trong `apps/web` hiện chưa theo cấu hình này.
 
 ## Cấu trúc thư mục
-
-Hiện tại:
 
 ```
 apps/
   api/
     src/
-      main.ts            khởi động server, graceful shutdown
-      app.ts             buildApp(): đăng ký plugin và route
-      config/env.ts      đọc và validate biến môi trường
-      common/            AppError, helper tạo response envelope
+      main.ts, app.ts    khởi động server, buildApp()
+      config/            đọc và validate biến môi trường
+      common/            AppError, response envelope, tiện ích dùng chung
       plugins/           auth (JWT Neon Auth), sensible, swagger
-      db/                client postgres.js + Drizzle, schema/ (đang trống)
-      lib/storage.ts     client S3 cho Neon Object Storage
-      modules/           chưa có module nào
+      db/                client postgres.js + Drizzle, schema/, migrations/
+      lib/               client S3 cho Neon Object Storage
+      ai/                ports/, adapters/ (gemini, fake), prompts/
+      jobs/              hàng đợi in-process
+      modules/
+        auth/            hồ sơ người dùng
+        cv/              upload, kiểm tra file, trích văn bản, phân tích nền
+        job-description/
+        interview/       routes, service, repository, domain/ (giới hạn, orchestrator)
     tests/               unit/, integration/, helpers/
   web/
     src/
-      main.tsx
-      routes/router.tsx  khai báo route
-      components/        providers.tsx, ui/ (component shadcn)
-      features/          chưa có feature nào
-      pages/             home-page.tsx
-      lib/               api-client.ts (gọi API, kiểm tra response bằng contracts), utils.ts (cn)
+      app/               route và layout của Next.js
+      features/          UI, model, service theo nghiệp vụ
+      shared/            UI dùng chung, i18n, API client
+    e2e/                 Playwright
 packages/
-  contracts/src/         envelope, mã lỗi, enum, schema REST dùng chung
+  contracts/src/         envelope, mã lỗi, enum, schema REST và schema output AI
 docs/
 ```
 
-Dự kiến thêm khi làm các module:
-
-```
-apps/api/src/
-  modules/
-    auth/              verify token, route người dùng
-    cv/                routes, service, repository, kiểm tra file, trích văn bản PDF/DOCX
-    job-description/
-    interview/         routes, service, repository
-      domain/          state machine, giới hạn, next-action policy (hàm thuần)
-      planner/         sinh interview plan
-      orchestrator/    điều phối voice loop, gọi ports
-      ws/              gateway WebSocket, kiểm tra wsToken, buffer audio
-    evaluation/        rubric, tính điểm, service
-    reporting/         truy xuất báo cáo, xóa dữ liệu người dùng
-  ai/
-    ports/             llm, stt, tts
-    adapters/          một thư mục mỗi provider, kèm fake/ cho test
-    prompts/v1/        prompt có version, kèm schema input/output
-    schemas/           CandidateProfile, NextQuestion, QuickEvaluation, FinalReport
-    validate-ai-output.ts
-    usage-tracker.ts
-  jobs/                hàng đợi in-process, job parse CV và sinh báo cáo
-apps/web/src/
-  pages/               login, thư viện CV, tạo phiên, kiểm tra mic, phòng phỏng vấn, báo cáo, lịch sử
-  features/            auth, cv, interview-room, report
-  lib/                 ws-client.ts, audio/ (recorder, player, vad, permission)
-  components/
-packages/contracts/src/
-  rest/                schema request/response từng endpoint
-  ws/                  event WebSocket
-```
-
-Tên file và thư mục ở phần dự kiến chỉ là gợi ý, có thể đổi khi bắt đầu làm.
+Dự kiến thêm khi làm voice và báo cáo: `modules/interview/ws/`, `modules/evaluation/`, `modules/reporting/`, port `stt` và `tts` trong `ai/ports/`, `contracts/src/ws/`. Tên chỉ là gợi ý.
 
 ## Test
 

@@ -43,5 +43,18 @@ export const createFakeLlm = (): LlmPort => ({
       requiredSkills: ["Node.js", "PostgreSQL"],
       niceToHave: ["Docker"],
       seniorityHints: ["[mẫu] 1–2 năm kinh nghiệm"]
+    }),
+
+  interviewerMove: ({ askedQuestions, recentTurns }) => {
+    const answer = recentTurns.at(-1)?.answer
+    return toFakeResult({
+      quickEvaluation:
+        answer === undefined || answer === null
+          ? null
+          : { sufficientEvidence: answer.length >= 40, note: "[mẫu] Đánh giá theo độ dài" },
+      followUpQuestion: "[mẫu] Bạn có thể nêu một ví dụ cụ thể không?",
+      nextQuestion: `[mẫu] Câu hỏi số ${askedQuestions.length + 1}?`,
+      topic: "mẫu"
     })
+  }
 })

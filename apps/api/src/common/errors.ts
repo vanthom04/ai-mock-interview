@@ -74,6 +74,13 @@ export class ProfileRequiredError extends AppError {
   }
 }
 
+/** 409 — Phiên không ở trạng thái cho phép thao tác này */
+export class SessionInvalidStateError extends AppError {
+  constructor(message = "Interview session is not in a valid state for this action") {
+    super(409, "SESSION_INVALID_STATE", message)
+  }
+}
+
 /** 410 — Resource đã bị xoá vĩnh viễn, không thể khôi phục */
 export class GoneError extends AppError {
   constructor(resource: string) {

@@ -9,7 +9,7 @@ Backend là một modular monolith: một tiến trình duy nhất, chia module 
 ```
 ┌────────────────────┐  REST (CRUD)   ┌─────────────────────────────────────────┐
 │  Web client        │ ─────────────► │  Fastify API (Node.js + TypeScript)     │
-│  React + Vite      │                │  ┌─────────────────────────────────┐    │
+│  Next.js + React   │                │  ┌─────────────────────────────────┐    │
 │  - UI theo state   │  WSS (voice)   │  │ auth │ cv │ jd │ interview │... │    │
 │  - Mic / Audio     │ ◄────────────► │  └──────────────┬──────────────────┘    │
 └────────────────────┘                │   Interview Orchestrator (state machine)│
@@ -25,7 +25,7 @@ Backend là một modular monolith: một tiến trình duy nhất, chia module 
                               └────────────────────┘
 ```
 
-Đây là thiết kế đích. Hiện tại repo mới có phần khung: Fastify app, auth plugin, kết nối DB/storage, envelope response và route `healthz`. Các module nghiệp vụ, WebSocket và tích hợp AI chưa được làm. Xem [roadmap](roadmap.md).
+Đây là thiết kế đích. Đã làm: các module auth, CV, JD, interview (bản text qua REST) và LLM qua Gemini. Chưa làm: WebSocket, STT/TTS, interview plan, evaluation, reporting. Xem [roadmap](roadmap.md).
 
 ## Xác thực
 
@@ -46,6 +46,10 @@ Neon Auth (Managed Better Auth, đang Beta) lo đăng ký, đăng nhập, mật 
 5. Tổng hợp phiên (khóa transcript)
 6. Đánh giá theo rubric
 7. Trả kết quả
+
+## Phiên text (hiện tại)
+
+`start` chụp CV/JD vào phiên rồi tạo câu hỏi đầu; mỗi `answer` lưu câu trả lời và tạo lượt kế; `finish` hoặc hết câu, hết giờ đưa phiên vào `COMPLETING`. Model đề xuất câu follow-up và câu mới trong cùng một lần gọi, Orchestrator (`modules/interview/domain/orchestrator.ts`) quyết định. Model lỗi hoặc quá 20 giây mỗi lần gọi thì dùng câu dự phòng.
 
 ## Voice loop
 

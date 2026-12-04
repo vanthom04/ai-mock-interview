@@ -1,14 +1,25 @@
-import { CandidateProfileSchema, JdSummarySchema } from "@mock-interview/contracts"
+import {
+  CandidateProfileSchema,
+  InterviewerMoveSchema,
+  JdSummarySchema
+} from "@mock-interview/contracts"
 import { Type, type Static, type TSchema } from "typebox"
 import { Value } from "typebox/value"
 
 import type { LlmPort, LlmResult } from "@/ai/ports/llm-port"
 
 import { AiProviderTimeoutError, BadGatewayError } from "@/common/errors"
-import { CV_PROFILE_PROMPT, JD_SUMMARY_PROMPT, PROMPT_VERSION } from "@/ai/prompts/v1"
+import {
+  CV_PROFILE_PROMPT,
+  INTERVIEW_PROMPT,
+  JD_SUMMARY_PROMPT,
+  PROMPT_VERSION
+} from "@/ai/prompts/v1"
 
 const BASE_URL = "https://generativelanguage.googleapis.com/v1beta/models"
 const TIMEOUT_MS = 60_000
+// Người dùng đang chờ câu hỏi: quá hạn thì dùng câu dự phòng
+const INTERVIEW_TIMEOUT_MS = 20_000
 // Một lần gọi đầu và tối đa một lần sửa
 const MAX_ATTEMPTS = 2
 
@@ -50,7 +61,7 @@ const parseJson = (text: string): unknown => {
 }
 
 export const createGeminiLlm = ({ apiKey, model, fetchFn = fetch }: GeminiOptions): LlmPort => {
-  const call = async (body: object) => {
+  const call = async (body: object, timeoutMs: number) => {
     let response: Response
     let payload: unknown
     try {
@@ -61,7 +72,7 @@ export const createGeminiLlm = ({ apiKey, model, fetchFn = fetch }: GeminiOption
           "x-goog-api-key": apiKey
         },
         body: JSON.stringify(body),
-        signal: AbortSignal.timeout(TIMEOUT_MS)
+        signal: AbortSignal.timeout(timeoutMs)
       })
       payload = response.ok ? await response.json() : undefined
     } catch (error) {
@@ -80,16 +91,20 @@ export const createGeminiLlm = ({ apiKey, model, fetchFn = fetch }: GeminiOption
   const generate = async <T extends TSchema>(
     schema: T,
     instruction: string,
-    document: string
+    document: string,
+    timeoutMs = TIMEOUT_MS
   ): Promise<LlmResult<Static<T>>> => {
     const parts = [{ text: `<document>\n${document}\n</document>` }]
 
     for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt += 1) {
-      const response = await call({
-        systemInstruction: { parts: [{ text: instruction }] },
-        contents: [{ role: "user", parts }],
-        generationConfig: { responseMimeType: "application/json", responseJsonSchema: schema }
-      })
+      const response = await call(
+        {
+          systemInstruction: { parts: [{ text: instruction }] },
+          contents: [{ role: "user", parts }],
+          generationConfig: { responseMimeType: "application/json", responseJsonSchema: schema }
+        },
+        timeoutMs
+      )
 
       const candidate = response.candidates?.[0]
       const text = (candidate?.content?.parts ?? [])
@@ -114,6 +129,13 @@ export const createGeminiLlm = ({ apiKey, model, fetchFn = fetch }: GeminiOption
 
   return {
     analyzeCv: (cvText) => generate(CandidateProfileSchema, CV_PROFILE_PROMPT, cvText),
-    summarizeJd: (jdText) => generate(JdSummarySchema, JD_SUMMARY_PROMPT, jdText)
+    summarizeJd: (jdText) => generate(JdSummarySchema, JD_SUMMARY_PROMPT, jdText),
+    interviewerMove: (context) =>
+      generate(
+        InterviewerMoveSchema,
+        INTERVIEW_PROMPT,
+        JSON.stringify(context),
+        INTERVIEW_TIMEOUT_MS
+      )
   }
 }
