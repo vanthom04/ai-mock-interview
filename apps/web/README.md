@@ -54,5 +54,5 @@ chạy trên tất cả package có khai báo script tương ứng.
 - Nhận dạng giọng nói dùng Web Speech API do trình duyệt cung cấp. Ứng dụng
   không lưu bản ghi âm trên máy chủ; việc xử lý âm thanh có thể tùy thuộc dịch
   vụ nhận dạng của trình duyệt.
-- API hiện mới có health check và thông tin user; các endpoint nghiệp vụ xem
-  trong `docs/api.md` vẫn đang được lên kế hoạch.
+- API đã có hồ sơ, CV, JD và phiên phỏng vấn text nhưng web chưa nối. Cách gọi
+  xem `docs/api-frontend-guide.md`.

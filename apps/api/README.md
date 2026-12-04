@@ -36,25 +36,23 @@ src/
   main.ts         khởi động server, tắt êm khi nhận SIGINT/SIGTERM
   app.ts          buildApp(): đăng ký plugin, error handler, route
   config/env.ts   validate biến môi trường
-  common/         AppError, helper tạo response envelope
+  common/         AppError, response envelope, làm sạch text, serialize lỗi cho log
   plugins/        auth (kiểm tra JWT), sensible, swagger
-  db/             client Postgres + Drizzle, schema/
+  db/             client Postgres + Drizzle, schema/, migrations/
   lib/storage.ts  S3 client cho Neon Object Storage
-  modules/        module nghiệp vụ (chưa có)
+  ai/             LlmPort, adapter gemini và fake, prompts/
+  jobs/           hàng đợi in-process
+  modules/        auth, cv, job-description, interview (interview/domain/ là hàm thuần)
 tests/            unit, integration, helpers
 ```
 
 ## Route hiện có
 
-| Method | Đường dẫn          | Auth  |
-| ------ | ------------------ | ----- |
-| GET    | `/api/v1/healthz`  | Không |
-| GET    | `/api/v1/users/me` | Có    |
-
-Dạng response và danh sách endpoint dự kiến: [docs/api.md](../../docs/api.md).
+Hồ sơ người dùng, CV, JD, tạo phiên và phiên phỏng vấn text. Danh sách đầy đủ, dạng response và endpoint dự kiến: [docs/api.md](../../docs/api.md).
 
 ## Ghi chú
 
 - Route mới đăng ký trong plugin có prefix `/api/v1`. Route cần đăng nhập đặt trong nhóm có hook `authenticate`, route công khai phải khai báo `security: []` trong schema.
-- Test không gọi Neon. DB được mock, JWT ký bằng khóa cục bộ nên chạy được khi chưa có `.env`.
+- Có `GEMINI_API_KEY` thì dùng Gemini, không có thì dùng adapter giả. Production thiếu khóa sẽ không khởi động.
+- Test không gọi Neon hay Gemini. DB được mock, JWT ký bằng khóa cục bộ nên chạy được khi chưa có `.env`.
 - `@mock-interview/contracts` export thẳng file `.ts`, vì vậy `tsdown` được cấu hình bundle package này vào output.

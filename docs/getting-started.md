@@ -2,7 +2,7 @@
 
 ## Yêu cầu
 
-- Node.js ≥ 22 (repo đang dùng types của Node 24)
+- Node.js ≥ 22.22.2 (CI dùng Node 24)
 - pnpm 12 (`packageManager` đã khóa phiên bản, có thể bật bằng `corepack enable`)
 - Một project Neon
 
@@ -27,13 +27,13 @@ cp apps/api/.env.example apps/api/.env   # điền giá trị thật, xem bảng
 pnpm dev                                 # api (3000) và web (5173) chạy song song
 ```
 
-Mở http://localhost:5173, trang chủ gọi `GET /api/v1/healthz` qua proxy của Vite và hiện trạng thái API và database. Swagger UI nằm ở http://localhost:3000/docs khi `SWAGGER_ENABLED=true`.
+Web chạy ở http://localhost:5173 và chuyển tiếp `/api/*` sang API. Kiểm tra API ở http://localhost:3000/api/v1/healthz. Swagger UI nằm ở http://localhost:3000/docs khi `SWAGGER_ENABLED=true`.
 
-Hiện chưa có bảng nào nên chưa cần chạy migration. Khi có schema đầu tiên:
+Tạo bảng trên branch Neon của bạn (lần đầu và sau khi pull có migration mới):
 
 ```bash
-pnpm --filter api db:generate   # sinh migration từ schema Drizzle
 pnpm --filter api db:migrate    # áp dụng lên branch hiện tại
+pnpm --filter api db:generate   # chỉ khi bạn vừa sửa schema Drizzle
 ```
 
 ## Biến môi trường
@@ -61,7 +61,7 @@ API và Drizzle Kit đọc file `apps/api/.env` (dotenv đọc từ thư mục �
 | `SWAGGER_ENABLED`                     | Không            | Mặc định `true`                                                                          |
 | `RATE_LIMIT_MAX`, `RATE_LIMIT_WINDOW` | Không            | Mặc định 100 request mỗi phút                                                            |
 
-Web dự kiến dùng `VITE_NEON_AUTH_URL` (cùng giá trị với `NEON_AUTH_URL`) đặt trong `apps/web/.env`. Biến này chưa được code nào đọc nên chưa cần tạo.
+Web dự kiến dùng `NEXT_PUBLIC_NEON_AUTH_URL` (cùng giá trị với `NEON_AUTH_URL`) đặt trong `apps/web/.env.local`. Biến này chưa được code nào đọc nên chưa cần tạo.
 
 LLM đang dùng Gemini. STT và TTS sẽ thêm sau khi chốt ở [ADR-0001](adr/0001-chon-provider-ai.md). Với gói miễn phí, Google được dùng dữ liệu gửi lên để cải thiện sản phẩm và có thể có người đọc, nên chỉ gửi dữ liệu hư cấu.
 
@@ -72,7 +72,7 @@ Chạy ở thư mục gốc:
 | Lệnh             | Tác dụng                                          |
 | ---------------- | ------------------------------------------------- |
 | `pnpm dev`       | Chạy api và web                                   |
-| `pnpm build`     | Build api (tsdown) và web (tsc + vite)            |
+| `pnpm build`     | Build api (tsdown) và web (Next.js)               |
 | `pnpm lint`      | ESLint cho mọi package, cảnh báo cũng tính là lỗi |
 | `pnpm typecheck` | Kiểm tra kiểu cho mọi package                     |
 | `pnpm test`      | Chạy Vitest của api, web và contracts             |

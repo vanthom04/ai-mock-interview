@@ -1,21 +1,44 @@
 import type { FastifyPluginCallbackTypebox } from "@fastify/type-provider-typebox"
-import { CreateInterviewBodySchema, InterviewResponseSchema } from "@mock-interview/contracts"
+import {
+  AnswerTurnBodySchema,
+  CreateInterviewBodySchema,
+  InterviewParamsSchema,
+  InterviewResponseSchema,
+  InterviewStateResponseSchema,
+  TurnParamsSchema
+} from "@mock-interview/contracts"
 
 import { db } from "@/db/client"
+import { createLlm } from "@/ai/create-llm"
 import { successBody } from "@/common/response"
 import { createCvRepository } from "@/modules/cv/cv-repository"
 import { createUserProfileRepository } from "@/modules/auth/user-profile-repository"
 import { createJobDescriptionRepository } from "@/modules/job-description/job-description-repository"
 import { createInterviewService } from "./interview-service"
 import { createInterviewRepository } from "./interview-repository"
+import { createInterviewSessionService } from "./interview-session-service"
 
 /** Đăng ký trong nhóm route đã có `authenticate`. */
 export const interviewRoutes: FastifyPluginCallbackTypebox = (app, _options, done) => {
-  const service = createInterviewService({
+  const dependencies = {
     repository: createInterviewRepository(db),
     profileRepository: createUserProfileRepository(db),
     cvRepository: createCvRepository(db),
     jobDescriptionRepository: createJobDescriptionRepository(db)
+  }
+  const service = createInterviewService(dependencies)
+  const sessions = createInterviewSessionService({
+    ...dependencies,
+    llm: createLlm(),
+    logError: (message, details) => {
+      app.log.error(details, message)
+    }
+  })
+  const routeSchema = (summary: string) => ({
+    tags: ["Interviews"],
+    summary,
+    security: [{ bearerAuth: [] }],
+    response: { 200: InterviewStateResponseSchema }
   })
 
   app.post(
@@ -33,6 +56,44 @@ export const interviewRoutes: FastifyPluginCallbackTypebox = (app, _options, don
       reply
         .code(201)
         .send(successBody(request, await service.create(request.user.id, request.body)))
+  )
+
+  app.get(
+    "/interviews/:id",
+    { schema: { ...routeSchema("Trạng thái phiên và các lượt"), params: InterviewParamsSchema } },
+    async (request) => successBody(request, await sessions.get(request.user.id, request.params.id))
+  )
+
+  app.post(
+    "/interviews/:id/start",
+    { schema: { ...routeSchema("Bắt đầu phiên, tạo câu hỏi đầu"), params: InterviewParamsSchema } },
+    async (request) =>
+      successBody(request, await sessions.start(request.user.id, request.params.id))
+  )
+
+  app.post(
+    "/interviews/:id/turns/:turnId/answer",
+    {
+      schema: {
+        ...routeSchema("Gửi câu trả lời, nhận câu hỏi tiếp theo"),
+        params: TurnParamsSchema,
+        body: AnswerTurnBodySchema
+      }
+    },
+    async (request) => {
+      const { id, turnId } = request.params
+      return successBody(
+        request,
+        await sessions.answer(request.user.id, id, turnId, request.body.answerText)
+      )
+    }
+  )
+
+  app.post(
+    "/interviews/:id/finish",
+    { schema: { ...routeSchema("Kết thúc phiên, vào COMPLETING"), params: InterviewParamsSchema } },
+    async (request) =>
+      successBody(request, await sessions.finish(request.user.id, request.params.id))
   )
 
   done()

@@ -47,10 +47,19 @@ Báo cáo chuyên đề ước tính Sprint 0–5 mất 11–17 tuần, trong kh
 - [x] `packages/contracts`: envelope, mã lỗi, enum phiên, schema `healthz`
 - [x] Tạo project Neon, branch cho từng người, bật Neon Auth
 - [x] CI trên GitHub Actions (lint, typecheck, test, build), xem `.github/workflows/ci.yml`
-- [ ] Drizzle: bảng nghiệp vụ và migration đầu tiên (schema hiện đang trống)
+- [x] Drizzle: bảng nghiệp vụ và migration
 - [ ] `packages/contracts`: schema REST còn lại và event WebSocket
 - [ ] Spike AI: đo WER, độ trễ, nghe thử TTS tiếng Việt rồi ghi ADR-0001
 - [ ] Chuẩn bị 10 CV mẫu có gán nhãn
+
+## Tiến độ backend (04/12/2026, tuần 5)
+
+- [x] Tuần 3: hồ sơ, upload và phân tích CV, JD, tạo phiên
+- [x] Tuần 4: phiên text qua REST (bắt đầu, trả lời, follow-up, kết thúc)
+- [ ] Tuần 5: voice (STT/TTS, WebSocket)
+- [ ] Tuần 6: interview plan, câu hỏi theo ngữ cảnh
+- [ ] Tuần 7: báo cáo chấm điểm, lịch sử phiên
+- [ ] Web nối API (đăng nhập Neon Auth thật)
 
 ## Kiểm thử và nghiệm thu
 

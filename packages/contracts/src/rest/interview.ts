@@ -7,6 +7,10 @@ import {
   InterviewRoleSchema,
   InterviewTypeSchema,
   LanguageSchema,
+  SessionEndReasonSchema,
+  SessionStatusSchema,
+  TurnKindSchema,
+  TurnStatusSchema,
   SESSION_DURATIONS_MINUTES,
   type SessionDurationMinutes
 } from "../enums"
@@ -46,3 +50,50 @@ export const InterviewSchema = Type.Object({
 export type Interview = Static<typeof InterviewSchema>
 
 export const InterviewResponseSchema = successEnvelope(InterviewSchema)
+
+export const ANSWER_MAX_LENGTH = 5000
+
+export const InterviewParamsSchema = Type.Object({ id: Type.String({ format: "uuid" }) })
+export const TurnParamsSchema = Type.Object({
+  id: Type.String({ format: "uuid" }),
+  turnId: Type.String({ format: "uuid" })
+})
+export const AnswerTurnBodySchema = Type.Object({
+  answerText: Type.String({ minLength: 1, maxLength: ANSWER_MAX_LENGTH })
+})
+
+const DateTime = Type.String({ format: "date-time" })
+const NullableDateTime = Type.Union([DateTime, Type.Null()])
+
+export const InterviewTurnSchema = Type.Object({
+  id: Type.String({ format: "uuid" }),
+  sequenceNo: Type.Integer({ minimum: 1 }),
+  mainQuestionNo: Type.Integer({ minimum: 1 }),
+  kind: TurnKindSchema,
+  questionText: Type.String(),
+  status: TurnStatusSchema,
+  answerText: Type.Union([Type.String(), Type.Null()]),
+  askedAt: DateTime,
+  answeredAt: NullableDateTime
+})
+export type InterviewTurn = Static<typeof InterviewTurnSchema>
+
+// Câu đang chờ trả lời là lượt có status AWAITING_ANSWER
+export const InterviewStateSchema = Type.Object({
+  id: Type.String({ format: "uuid" }),
+  status: SessionStatusSchema,
+  role: InterviewRoleSchema,
+  level: InterviewLevelSchema,
+  interviewType: InterviewTypeSchema,
+  language: LanguageSchema,
+  durationMinutes: DurationSchema,
+  maxQuestions: Type.Integer({ minimum: 1 }),
+  startedAt: NullableDateTime,
+  endsAt: NullableDateTime,
+  endedAt: NullableDateTime,
+  endReason: Type.Union([SessionEndReasonSchema, Type.Null()]),
+  turns: Type.Array(InterviewTurnSchema)
+})
+export type InterviewState = Static<typeof InterviewStateSchema>
+
+export const InterviewStateResponseSchema = successEnvelope(InterviewStateSchema)
