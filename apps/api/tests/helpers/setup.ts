@@ -13,9 +13,12 @@ vi.stubEnv("AWS_SECRET_ACCESS_KEY", "test-secret-key")
 vi.stubEnv("AWS_ENDPOINT_URL_S3", "https://storage.test.neon.tech")
 vi.stubEnv("AWS_REGION", "ap-southeast-1")
 vi.stubEnv("STORAGE_BUCKET", "test-bucket")
+// Rỗng để test không bao giờ gọi Gemini thật bằng khóa trong .env
+vi.stubEnv("GEMINI_API_KEY", "")
 
 // Không mở kết nối DB thật trong test; từng test đổi kết quả bằng vi.mocked(pingDatabase)
 vi.mock("@/db/client", () => ({
+  db: {},
   pingDatabase: vi.fn().mockResolvedValue(true),
   closeDatabase: vi.fn().mockResolvedValue(undefined)
 }))

@@ -4,11 +4,3 @@ packages:
 
 allowBuilds:
   esbuild: true
-
-permissions:
-  tsdown:
-    skills: true
-
-skills:
-  dirs:
-    - .claude/skills
