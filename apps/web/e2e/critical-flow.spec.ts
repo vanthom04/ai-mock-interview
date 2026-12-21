@@ -1,4 +1,7 @@
 import { expect, test } from "@playwright/test";
+import { installOfflineAuth, signInOffline } from "./auth-fixture";
+
+test.beforeEach(async ({ page }) => installOfflineAuth(page));
 
 test("candidate can sign in, configure and finish an interview", async ({ page }) => {
   test.setTimeout(60_000);
@@ -163,7 +166,7 @@ test("candidate can sign in, configure and finish an interview", async ({ page }
   expect(consoleErrors).toEqual([]);
 });
 
-test("registration, empty history, profile language, and password recovery work", async ({ page }) => {
+test("registration, empty history, profile language, and recovery request", async ({ page }) => {
   const consoleErrors: string[] = [];
   page.on("console", (message) => { if (message.type() === "error") consoleErrors.push(message.text()); });
   page.on("pageerror", (error) => consoleErrors.push(error.message));
@@ -187,19 +190,19 @@ test("registration, empty history, profile language, and password recovery work"
   await page.goto("/forgot-password");
   await page.getByLabel("Email").fill("review@example.com");
   await page.getByRole("button", { name: "Gửi hướng dẫn khôi phục" }).click();
-  await expect(page.getByRole("status")).toContainText("Khôi phục mật khẩu chưa được kết nối");
+  await expect(page.getByRole("status")).toContainText("Nếu email này có tài khoản");
   expect(consoleErrors).toEqual([]);
 });
 
 test("microphone denial explains recovery and blocks entry", async ({ page }) => {
   await page.addInitScript(() => {
-    localStorage.setItem("interviewlab.mock-auth.v1", JSON.stringify({ id: "demo-denied", email: "denied@example.com", displayName: "Demo Candidate" }));
     const mediaDevices = navigator.mediaDevices;
     Object.defineProperty(navigator, "mediaDevices", {
       configurable: true,
       value: { ...mediaDevices, getUserMedia: () => Promise.reject(new DOMException("Microphone permission denied", "NotAllowedError")) },
     });
   });
+  await signInOffline(page);
   await page.goto("/app/interviews/device-check");
   await expect(page.getByRole("heading", { name: "Kiểm tra Micro & Loa" })).toBeVisible();
   await page.getByRole("button", { name: "Kiểm tra micro" }).click();
@@ -211,9 +214,7 @@ test("microphone denial explains recovery and blocks entry", async ({ page }) =>
 
 test("mobile profile page has no horizontal overflow", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.addInitScript(() => {
-    localStorage.setItem("interviewlab.mock-auth.v1", JSON.stringify({ id: "demo-mobile", email: "mobile@example.com", displayName: "Mobile User" }));
-  });
+  await signInOffline(page);
   await page.goto("/app/profile");
   await expect(page.getByRole("heading", { name: "Hồ sơ & cài đặt" })).toBeVisible();
   await expect(page.locator("main.page-enter")).toHaveCSS("opacity", "1");

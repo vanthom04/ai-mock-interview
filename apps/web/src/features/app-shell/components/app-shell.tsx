@@ -22,6 +22,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const t = useCopy();
   const user = useAuthStore((state) => state.user);
   const signOut = useAuthStore((state) => state.signOut);
+  const error = useAuthStore((state) => state.error);
   const session = useInterviewStore((state) => state.session);
   const isLive = pathname.endsWith("/live");
   const isFlow = pathname.includes("/interviews/") && !pathname.endsWith("/report");
@@ -32,7 +33,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       if (!confirmed) return;
       useInterviewStore.getState().finish("interrupted");
     }
-    await signOut();
+    try { await signOut(); } catch { return; }
     router.replace("/");
   }
 
@@ -55,7 +56,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <div className="flex items-center gap-3"><div className="lg:hidden"><Brand compact /></div><div className="hidden text-sm font-medium text-on-surface sm:block">{t(pathname.startsWith("/app/history") ? "history" : pathname.startsWith("/app/profile") ? "profile" : pathname.includes("/report") ? "reportTitle" : "dashboard")}</div></div>
           <div className="flex items-center gap-2 sm:gap-3"><LanguageSwitch small /><span className="hidden text-sm text-on-surface-variant md:block">{user?.displayName}</span><span className="grid size-8 place-items-center rounded-full bg-primary/10 text-primary"><UserRound aria-hidden className="size-4" /></span></div>
         </header>
-        <main className="page-enter mx-auto min-h-[calc(100dvh-64px)] w-full max-w-[1440px] px-4 pb-28 pt-8 sm:px-6 lg:px-8 lg:pb-12">{children}</main>
+        <main className="page-enter mx-auto min-h-[calc(100dvh-64px)] w-full max-w-[1440px] px-4 pb-28 pt-8 sm:px-6 lg:px-8 lg:pb-12">{error && <p role="alert" className="mb-4 text-sm text-error">{error}</p>}{children}</main>
         <nav aria-label="Mobile navigation" className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t border-outline-variant/40 bg-white/95 px-2 pb-[max(8px,env(safe-area-inset-bottom))] pt-2 backdrop-blur-xl lg:hidden">{navItems.map((item) => { const Icon = item.icon; const active = item.href === "/app" ? pathname === item.href : pathname.startsWith(item.href); return <Link key={item.href} href={item.href} aria-current={active ? "page" : undefined} className={`flex min-h-12 flex-col items-center justify-center gap-1 rounded-lg text-[10px] ${active ? "text-primary" : "text-on-surface-variant"}`}><Icon aria-hidden className="size-[18px]" /><span>{t(item.key)}</span></Link>; })}</nav>
       </div>
     </div>
