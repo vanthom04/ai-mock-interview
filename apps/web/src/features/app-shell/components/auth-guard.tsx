@@ -15,10 +15,13 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
   const t = useCopy();
   const user = useAuthStore((state) => state.user);
   const hydrated = useAuthStore((state) => state.hydrated);
+  const restoreError = useAuthStore((state) => state.restoreError);
+  const hydrate = useAuthStore((state) => state.hydrate);
   useEffect(() => {
-    if (!hydrated) return;
+    if (!hydrated || restoreError) return;
     if (!user) router.replace(`/login?from=${encodeURIComponent(pathname)}`);
-  }, [hydrated, pathname, router, user]);
+  }, [hydrated, pathname, restoreError, router, user]);
+  if (hydrated && restoreError) return <main className="mx-auto max-w-lg px-5 py-10"><p role="alert">{restoreError}</p><button className="mt-4 text-primary underline" onClick={() => void hydrate()}>{t("retry")}</button></main>;
   if (!hydrated || !user) return <div className="min-h-dvh bg-background"><div role="status" className="sr-only">{t("loading")}</div><GuardSkeleton /></div>;
   return children;
 }
