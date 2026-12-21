@@ -1,0 +1,2 @@
+ALTER TABLE "cv_documents" ADD CONSTRAINT "cv_documents_id_user_uq" UNIQUE("id","user_id");--> statement-breakpoint
+ALTER TABLE "job_descriptions" ADD CONSTRAINT "job_descriptions_id_user_uq" UNIQUE("id","user_id");

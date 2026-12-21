@@ -13,7 +13,7 @@ const config = {
   jsxSingleQuote: false,
   htmlWhitespaceSensitivity: "ignore",
   plugins: ["prettier-plugin-tailwindcss"],
-  tailwindStylesheet: "./apps/web/src/globals.css",
+  tailwindStylesheet: "./apps/web/src/app/globals.css"
 }
 
 export default config

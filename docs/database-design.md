@@ -26,15 +26,15 @@ erDiagram
   INTERVIEW_SESSIONS ||--o{ AI_USAGE_EVENTS : logs
 ```
 
-| Thực thể (Bảng 4.2) | Bảng trong thiết kế                            | Thay đổi                                                        |
-| ------------------- | ---------------------------------------------- | --------------------------------------------------------------- |
-| users               | `neon_auth.*` (Neon quản lý) + `user_profiles` | Tách tài khoản (Neon Auth) khỏi hồ sơ nghiệp vụ                 |
-| cv_documents        | `cv_documents`                                 | Giữ                                                             |
-| job_descriptions    | `job_descriptions`                             | Giữ                                                             |
-| interview_sessions  | `interview_sessions`                           | Giữ, bổ sung cột giới hạn, kết thúc, `wsToken`                  |
-| interview_turns     | `interview_turns`                              | Giữ                                                             |
-| evaluation_reports  | `evaluation_reports`                           | Giữ                                                             |
-| (6.4 Chi phí)       | `ai_usage_events`                              | **[Đề xuất]** bảng log chi phí theo `sessionId`, task, provider |
+| Thực thể (Bảng 4.2) | Bảng trong thiết kế                            | Thay đổi                                          |
+| ------------------- | ---------------------------------------------- | ------------------------------------------------- |
+| users               | `neon_auth.*` (Neon quản lý) + `user_profiles` | Tách tài khoản (Neon Auth) khỏi hồ sơ nghiệp vụ   |
+| cv_documents        | `cv_documents`                                 | Giữ                                               |
+| job_descriptions    | `job_descriptions`                             | Giữ                                               |
+| interview_sessions  | `interview_sessions`                           | Giữ, bổ sung cột giới hạn, kết thúc, `wsToken`    |
+| interview_turns     | `interview_turns`                              | Giữ                                               |
+| evaluation_reports  | `evaluation_reports`                           | Giữ                                               |
+| (6.4 Chi phí)       | `ai_usage_events`                              | Bảng log chi phí theo `sessionId`, task, provider |
 
 ## 3. Kết hợp Neon Auth
 
@@ -46,27 +46,27 @@ erDiagram
 - **Điều kiện khi migrate**: phải bật Neon Auth trên branch trước khi chạy migration (bảng `neon_auth.user` phải tồn tại). Với test/CI dùng `tests/fixtures/neon-auth-stub.sql` để giả lập.
 - **Kiểm tra trên branch của bạn** trước khi migrate: tên bảng và kiểu cột (đã xác nhận trên branch dev: `id` là `uuid`). Chạy `SELECT table_name FROM information_schema.tables WHERE table_schema = 'neon_auth';` và `\d neon_auth."user"`. Nếu project dùng bản Neon Auth cũ (Stack Auth) thì bảng là `neon_auth.users_sync`, cần đổi tên bảng trong `schema/neon-auth.ts`.
 - **Xóa tài khoản ngoài ứng dụng sẽ không xóa file** trong Neon Object Storage (khóa ngoại chỉ xóa dòng DB). Luồng xóa chuẩn: ứng dụng xóa tiền tố `users/{userId}/` trong bucket trước, rồi mới xóa tài khoản.
-- **[Đề xuất] Onboarding**: lần đăng nhập đầu, web gọi `PUT /users/me/profile` để tạo profile (họ tên, vị trí mục tiêu, số năm kinh nghiệm — Bảng 3.1 yêu cầu bắt buộc). Các route khác trả lỗi `PROFILE_REQUIRED` nếu chưa có profile.
+- **Onboarding**: lần đăng nhập đầu, web gọi `PUT /users/me/profile` để tạo profile (họ tên, vị trí mục tiêu, số năm kinh nghiệm — Bảng 3.1 yêu cầu bắt buộc). Các route khác trả lỗi `PROFILE_REQUIRED` nếu chưa có profile.
 - Không lưu email hay mật khẩu trong bảng ứng dụng; cần email thì đọc từ claim hoặc từ Neon Auth.
 
 ## 4. Enum
 
 Nguồn: `packages/contracts/src/enums.ts`; Drizzle dùng `pgEnum(name, values)` từ các hằng này.
 
-| Enum Postgres        | Giá trị                                                                                                   | Nguồn                                                             |
-| -------------------- | --------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| `interview_role`     | `BACKEND`, `FRONTEND`, `FULLSTACK`                                                                        | Chuyên đề                                                         |
-| `interview_level`    | `FRESHER`, `JUNIOR`, `MIDDLE`, `SENIOR`                                                                   | Chuyên đề ghi "Fresher đến Senior"; hai mức giữa là **[Đề xuất]** |
-| `interview_type`     | `TECHNICAL`, `BEHAVIORAL`, `MIXED`                                                                        | Chuyên đề                                                         |
-| `interview_language` | `vi`, `en`                                                                                                | Chuyên đề                                                         |
-| `session_status`     | `DRAFT`, `READY`, `IN_PROGRESS`, `COMPLETING`, `COMPLETED`, `FAILED`, `CANCELLED`                         | Bảng 4.1                                                          |
-| `session_end_reason` | `TIME_LIMIT`, `QUESTION_LIMIT`, `USER_STOPPED`, `CONNECTION_LOST`, `SYSTEM_ERROR`                         | **[Đề xuất]** từ FR-08                                            |
-| `parse_status`       | `PROCESSING`, `READY`, `FAILED`                                                                           | Chuyên đề (CV ở trạng thái `PROCESSING`)                          |
-| `cv_file_type`       | `PDF`, `DOCX`                                                                                             | Bảng 3.1                                                          |
-| `turn_kind`          | `MAIN`, `FOLLOW_UP`                                                                                       | **[Đề xuất]**                                                     |
-| `turn_status`        | `AWAITING_ANSWER`, `ANSWERED`, `SILENT`, `INTERRUPTED`                                                    | **[Đề xuất]** từ luật im lặng/ngắt mạng                           |
-| `turn_next_action`   | `FOLLOW_UP`, `NEXT_TOPIC`, `END`                                                                          | Bảng 5.1 (nextAction)                                             |
-| `ai_task`            | `CV_PROFILE`, `JD_SUMMARY`, `INTERVIEW_PLAN`, `NEXT_QUESTION`, `QUICK_EVAL`, `FINAL_REPORT`, `STT`, `TTS` | Bảng 5.1 + pipeline                                               |
+| Enum Postgres        | Giá trị                                                                                                   | Nguồn                                               |
+| -------------------- | --------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
+| `interview_role`     | `BACKEND`, `FRONTEND`, `FULLSTACK`                                                                        | Chuyên đề                                           |
+| `interview_level`    | `FRESHER`, `JUNIOR`, `MIDDLE`, `SENIOR`                                                                   | Chuyên đề ghi "Fresher đến Senior"; hai mức giữa là |
+| `interview_type`     | `TECHNICAL`, `BEHAVIORAL`, `MIXED`                                                                        | Chuyên đề                                           |
+| `interview_language` | `vi`, `en`                                                                                                | Chuyên đề                                           |
+| `session_status`     | `DRAFT`, `READY`, `IN_PROGRESS`, `COMPLETING`, `COMPLETED`, `FAILED`, `CANCELLED`                         | Bảng 4.1                                            |
+| `session_end_reason` | `TIME_LIMIT`, `QUESTION_LIMIT`, `USER_STOPPED`, `CONNECTION_LOST`, `SYSTEM_ERROR`                         | Từ FR-08                                            |
+| `parse_status`       | `PROCESSING`, `READY`, `FAILED`                                                                           | Chuyên đề (CV ở trạng thái `PROCESSING`)            |
+| `cv_file_type`       | `PDF`, `DOCX`                                                                                             | Bảng 3.1                                            |
+| `turn_kind`          | `MAIN`, `FOLLOW_UP`                                                                                       |                                                     |
+| `turn_status`        | `AWAITING_ANSWER`, `ANSWERED`, `SILENT`, `INTERRUPTED`                                                    | Từ luật im lặng/ngắt mạng                           |
+| `turn_next_action`   | `FOLLOW_UP`, `NEXT_TOPIC`, `END`                                                                          | Bảng 5.1 (nextAction)                               |
+| `ai_task`            | `CV_PROFILE`, `JD_SUMMARY`, `INTERVIEW_PLAN`, `NEXT_QUESTION`, `QUICK_EVAL`, `FINAL_REPORT`, `STT`, `TTS` | Bảng 5.1 + pipeline                                 |
 
 ## 5. Chi tiết bảng
 
@@ -77,7 +77,7 @@ Hồ sơ nghiệp vụ, gắn với tài khoản Neon Auth.
 | Cột                | Kiểu           | Null     | Ràng buộc / mặc định                                  | Ghi chú                |
 | ------------------ | -------------- | -------- | ----------------------------------------------------- | ---------------------- |
 | `user_id`          | uuid           | NOT NULL | **PK**, FK → `neon_auth."user"(id)` ON DELETE CASCADE | Claim `sub`            |
-| `full_name`        | text           | NOT NULL | CHECK 1 ≤ độ dài ≤ 100                                | Chuẩn hóa khoảng trắng |
+| `full_name`        | text           | NOT NULL | CHECK 1 ≤ độ dài ≤ 100, không toàn khoảng trắng       | Chuẩn hóa khoảng trắng |
 | `target_role`      | interview_role | NOT NULL |                                                       | Vị trí mục tiêu        |
 | `experience_years` | smallint       | NOT NULL | CHECK 0 ≤ giá trị ≤ 50                                |                        |
 | `created_at`       | timestamptz    | NOT NULL | default `now()`                                       |                        |
@@ -160,12 +160,15 @@ Ràng buộc bổ sung:
 
 - CHECK: `status NOT IN ('IN_PROGRESS','COMPLETING','COMPLETED','FAILED') OR context_snapshot IS NOT NULL`.
 - CHECK: `status NOT IN ('COMPLETING','COMPLETED') OR end_reason IS NOT NULL`.
+- CHECK: `status NOT IN ('IN_PROGRESS','COMPLETING','COMPLETED','FAILED') OR started_at IS NOT NULL` (rate limit đếm theo `started_at`).
+- Khóa ngoại `(cv_id, user_id)`, `(jd_id, user_id)` chặn gắn CV/JD của người khác (`SET NULL` khi xóa vẫn do khóa ngoại đơn lo). API vẫn lọc theo `user_id` để trả 404 thay vì lỗi 500.
+- `updated_at` chỉ tự cập nhật khi ghi qua Drizzle; câu SQL thuần phải tự gán.
 
 Index:
 
 - `(user_id, created_at DESC)`: lịch sử phiên (FR-10).
 - `(user_id, started_at)` WHERE `started_at IS NOT NULL`: đếm phiên theo ngày cho rate limit (3 phiên/ngày).
-- **[Đề xuất]** UNIQUE `(user_id)` WHERE `status = 'IN_PROGRESS'`: mỗi người chỉ một phiên đang chạy.
+- UNIQUE `(user_id)` WHERE `status = 'IN_PROGRESS'`: mỗi người chỉ một phiên đang chạy.
 - `(status, updated_at)` WHERE `status IN ('IN_PROGRESS','COMPLETING')`: job dọn phiên treo và khôi phục khi khởi động lại.
 
 `wsToken` dùng một lần, tiêu thụ nguyên tử trong một câu lệnh:
@@ -258,7 +261,7 @@ Schema chính thức định nghĩa bằng TypeBox trong `packages/contracts` (h
 
 | JSONB              | Cột chứa                           | Hình dạng                                                                                                                                                                                                                         |
 | ------------------ | ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `CandidateProfile` | `cv_documents.profile`             | `skills[]`, `experience[]`, `projects[]`, `education[]`, `gaps[]`, `evidence[]`. Mỗi phần tử có `evidence` trỏ về đoạn trích trong CV. Không bịa trường thiếu                                                                     |
+| `CandidateProfile` | `cv_documents.profile`             | `skills[]`, `experience[]`, `projects[]`, `education[]`, `gaps[]`. Mỗi phần tử (trừ `gaps`) có `evidence` là đoạn trích trong CV. Không bịa trường thiếu                                                                          |
 | `JdSummary`        | `job_descriptions.summary`         | `title`, `responsibilities[]`, `requiredSkills[]`, `niceToHave[]`, `seniorityHints`                                                                                                                                               |
 | `context_snapshot` | `interview_sessions`               | `schemaVersion`, `config` (role, level, type, duration, language, giới hạn), `candidate` (`fullName`, `targetRole`, `experienceYears`, `profile`), `jd` (summary hoặc `null`), `cv` (`id`, `fileName`). **Không chép `raw_text`** |
 | `interview_plan`   | `interview_sessions`               | `schemaVersion`, `promptVersion`, `modelId`, `phases[]` (`WARM_UP`, `TECHNICAL_CORE`, `DEEP_DIVE`, `BEHAVIORAL` nếu chọn, `CLOSING`), mỗi phase có mục tiêu năng lực, ưu tiên, ngân sách câu hỏi                                  |
@@ -294,7 +297,8 @@ API: allowlist đuôi file → kiểm tra chữ ký (PDF: "%PDF-", DOCX: ZIP + c
 API: INSERT cv_documents (PROCESSING, storage_key)  →  PutObject lên bucket
        └ PutObject lỗi ⇒ xóa dòng vừa tạo, trả lỗi
 API: đưa job parse vào hàng đợi in-process → 201 (PROCESSING)
-Job: đọc object → trích văn bản → LLM → profile JSON → UPDATE READY | FAILED
+Job: trích văn bản (từ file còn trong bộ nhớ) → LLM → profile JSON → UPDATE READY | FAILED
+       └ READY ⇒ phiên DRAFT đang chờ CV này chuyển sang READY
 ```
 
 **Audio** (chỉ khi `store_audio = true`): API gom chunk của một lượt rồi `PutObject` sau khi lượt kết thúc. Lưu audio lỗi **không được làm hỏng phiên**: ghi log, để `audio_storage_key` NULL.
@@ -325,7 +329,7 @@ Biến môi trường (xem `apps/api/.env.example`): `STORAGE_BUCKET`, `STORAGE_
 ### 7.4. Dung lượng và lưu giữ
 
 - CV ≤ 5 MB; audio WebM/Opus một phiên 30 phút ước chừng vài MB, đủ thoải mái trong 5 GB cho đồ án.
-- **[Đề xuất]** Job dọn audio sau N ngày (ví dụ 30), xóa object rồi đặt `audio_storage_key = NULL`. Chưa có lifecycle rule tự động nên dọn bằng job.
+- Job dọn audio sau N ngày (ví dụ 30), xóa object rồi đặt `audio_storage_key = NULL`. Chưa có lifecycle rule tự động nên dọn bằng job.
 
 ## 8. Vòng đời dữ liệu và xóa
 

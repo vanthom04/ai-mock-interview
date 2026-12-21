@@ -10,7 +10,8 @@ Schema và type dùng chung giữa `apps/api` và `apps/web`. Viết bằng Type
 | `common/error-codes.ts` | `ERROR_CODES`, kiểu `ErrorCode`                              |
 | `common/enum-schema.ts` | `enumSchema(values)`: tạo schema enum từ mảng hằng           |
 | `enums.ts`              | Trạng thái phiên, vị trí, hình thức, ngôn ngữ, thời lượng    |
-| `rest/healthz.ts`       | Schema response của `GET /api/v1/healthz`                    |
+| `rest/*.ts`             | Request/response của healthz, hồ sơ, CV, JD, phiên và lượt   |
+| `ai/*.ts`               | Output của model: hồ sơ CV, tóm tắt JD, đề xuất câu hỏi      |
 
 Mọi thứ được export từ `src/index.ts`.
 
@@ -20,7 +21,7 @@ Mọi thứ được export từ `src/index.ts`.
 import { HealthzResponseSchema, type HealthzResponse } from "@mock-interview/contracts"
 ```
 
-Package này export trực tiếp file TypeScript (`"exports": { ".": "./src/index.ts" }`), không có bước build. Vite xử lý được ngay; API dùng `tsdown` nên cấu hình bundle package này vào output (`deps.alwaysBundle` trong `apps/api/tsdown.config.ts`).
+Package này export trực tiếp file TypeScript (`"exports": { ".": "./src/index.ts" }`), không có bước build. Next.js xử lý được ngay; API dùng `tsdown` nên cấu hình bundle package này vào output (`deps.alwaysBundle` trong `apps/api/tsdown.config.ts`).
 
 ## Thêm schema mới
 
@@ -28,7 +29,7 @@ Package này export trực tiếp file TypeScript (`"exports": { ".": "./src/ind
 2. Export từ `src/index.ts`.
 3. API dùng schema đó cho `response`, web dùng để kiểm tra kết quả fetch.
 
-Với enum, khai báo danh sách giá trị bằng `as const` rồi sinh cả type lẫn schema từ đó. Enum của Postgres sau này cũng dựng từ các hằng này.
+Với enum, khai báo danh sách giá trị bằng `as const` rồi sinh cả type lẫn schema từ đó. Enum của Postgres cũng dựng từ các hằng này.
 
 ## Lệnh
 

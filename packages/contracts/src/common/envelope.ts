@@ -2,7 +2,6 @@ import { Type, type Static, type TSchema } from "typebox"
 
 import { ErrorCodeSchema } from "./error-codes"
 
-// correlationId luôn có; các trường còn lại chỉ xuất hiện ở response phân trang
 export const MetaSchema = Type.Object({
   correlationId: Type.String(),
   total: Type.Optional(Type.Integer()),

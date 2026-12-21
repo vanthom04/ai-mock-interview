@@ -3,6 +3,7 @@ import { afterAll, describe, expect, it, vi } from "vitest"
 // stubEnv phải chạy TRƯỚC khi env.ts được import -> chỉ import helpers/app bằng dynamic import
 vi.stubEnv("RATE_LIMIT_MAX", "3")
 vi.stubEnv("RATE_LIMIT_WINDOW", "1 minute")
+vi.stubEnv("TRUSTED_PROXY_CIDRS", "")
 const { getTestApp, closeTestApp } = await import("../helpers/app.js")
 
 interface ErrorBody {
@@ -53,4 +54,34 @@ describe("Rate limit", () => {
       expect((await app.inject({ method: "GET", url: "/api/v1/healthz" })).statusCode).toBe(200)
     }
   })
+})
+
+describe("IP dùng cho rate limit", () => {
+  it.each([
+    { trustedProxies: "", source: "192.0.2.10", expectedIp: "192.0.2.10" },
+    { trustedProxies: " 192.0.2.0/24, , ::1 ", source: "192.0.2.10", expectedIp: "198.51.100.10" },
+    { trustedProxies: "192.0.2.0/24", source: "203.0.113.10", expectedIp: "203.0.113.10" }
+  ])(
+    "lấy IP $expectedIp khi kết nối từ $source",
+    async ({ trustedProxies, source, expectedIp }) => {
+      vi.stubEnv("TRUSTED_PROXY_CIDRS", trustedProxies)
+      vi.resetModules()
+      const { buildApp } = await import("@/app")
+      const app = await buildApp()
+
+      try {
+        app.get("/test-client-ip", (request) => ({ ip: request.ip }))
+        const response = await app.inject({
+          url: "/test-client-ip",
+          remoteAddress: source,
+          headers: { "x-forwarded-for": "198.51.100.10" }
+        })
+
+        expect(response.json()).toEqual({ ip: expectedIp })
+      } finally {
+        await app.close()
+        vi.stubEnv("TRUSTED_PROXY_CIDRS", "")
+      }
+    }
+  )
 })

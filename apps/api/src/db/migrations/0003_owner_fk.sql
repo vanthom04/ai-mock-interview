@@ -1,0 +1,2 @@
+ALTER TABLE "interview_sessions" ADD CONSTRAINT "interview_sessions_cv_owner_fk" FOREIGN KEY ("cv_id","user_id") REFERENCES "public"."cv_documents"("id","user_id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "interview_sessions" ADD CONSTRAINT "interview_sessions_jd_owner_fk" FOREIGN KEY ("jd_id","user_id") REFERENCES "public"."job_descriptions"("id","user_id") ON DELETE no action ON UPDATE no action;

@@ -12,6 +12,8 @@ Hệ thống chạy pipeline STT → LLM → TTS (xem `docs/architecture.md`, m�
 
 **Chưa chốt.** Chạy spike ở tuần 2 trên cùng một bộ dữ liệu rồi điền kết quả vào bảng bên dưới và đổi trạng thái thành Accepted.
 
+Cập nhật 04/12/2026: LLM đang tạm dùng Gemini (mặc định `gemini-3.6-flash`, gói miễn phí) sau `LlmPort`. Mới thử vài mẫu hư cấu, chưa đo theo kế hoạch spike. STT và TTS chưa chọn.
+
 Hướng dự kiến (chưa kiểm chứng chất lượng, chỉ dùng để chọn ứng viên đưa vào spike):
 
 | Vai trò   | Ứng viên                                               | Dùng cho                                      |

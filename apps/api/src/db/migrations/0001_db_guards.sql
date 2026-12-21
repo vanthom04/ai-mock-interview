@@ -1,0 +1,2 @@
+ALTER TABLE "user_profiles" ADD CONSTRAINT "user_profiles_full_name_not_blank_chk" CHECK ("user_profiles"."full_name" ~ '[^[:space:]]');--> statement-breakpoint
+ALTER TABLE "interview_sessions" ADD CONSTRAINT "interview_sessions_started_at_when_started_chk" CHECK ("interview_sessions"."status" NOT IN ('IN_PROGRESS', 'COMPLETING', 'COMPLETED', 'FAILED') OR "interview_sessions"."started_at" IS NOT NULL);

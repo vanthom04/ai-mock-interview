@@ -38,6 +38,11 @@ export const storage = {
     })
   },
 
+  /** Upload từ server, trình duyệt không ghi trực tiếp vào bucket. */
+  async upload(key: string, body: Buffer, contentType: string): Promise<void> {
+    await s3.send(new PutObjectCommand({ Bucket, Key: key, Body: body, ContentType: contentType }))
+  },
+
   /** Xóa object trên S3 theo key đã cung cấp. */
   async remove(key: string): Promise<void> {
     await s3.send(new DeleteObjectCommand({ Bucket, Key: key }))

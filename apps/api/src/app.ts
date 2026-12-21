@@ -19,8 +19,13 @@ import { pingDatabase } from "@/db/client"
 import { authPlugin } from "@/plugins/auth"
 import { swaggerPlugin } from "@/plugins/swagger"
 import { sensiblePlugin } from "@/plugins/sensible"
+import { cvRoutes } from "@/modules/cv/cv-routes"
+import { userRoutes } from "@/modules/auth/user-routes"
+import { interviewRoutes } from "@/modules/interview/interview-routes"
+import { jobDescriptionRoutes } from "@/modules/job-description/job-description-routes"
+import { errorBody, successBody } from "@/common/response"
+import { serializeError } from "@/common/serialize-error"
 import { isAppError, TooManyRequestsError } from "@/common/errors"
-import { errorBody, ok, successBody } from "@/common/response"
 
 // Mã lỗi cho các status 4xx có nghĩa riêng; status 4xx khác quy về BAD_REQUEST
 const CLIENT_ERROR_CODES: Partial<Record<number, ErrorCode>> = {
@@ -36,12 +41,17 @@ const CLIENT_ERROR_CODES: Partial<Record<number, ErrorCode>> = {
 export interface BuildAppOptions {
   /** Ghi đè nguồn public key để verify JWT (dùng trong test). Mặc định: JWKS của Neon Auth. */
   authKeyResolver?: JWTVerifyGetKey
+  /** Ghi đè nơi nhận log (dùng trong test). Mặc định: stdout. */
+  logStream?: { write: (line: string) => void }
 }
 
 export const buildApp = async (options: BuildAppOptions = {}): Promise<FastifyInstance> => {
   const app = Fastify({
     logger: {
       level: env.LOG_LEVEL,
+      ...(options.logStream !== undefined && { stream: options.logStream }),
+      // Lỗi database mang theo giá trị đang lưu, không được ghi ra log
+      serializers: { err: serializeError },
       ...(env.NODE_ENV === "development"
         ? {
             transport: {
@@ -61,7 +71,7 @@ export const buildApp = async (options: BuildAppOptions = {}): Promise<FastifyIn
         "*.secret"
       ]
     },
-    trustProxy: true,
+    trustProxy: env.TRUSTED_PROXY_CIDRS.length > 0 ? env.TRUSTED_PROXY_CIDRS : false,
     logController: new LogController({
       requestIdLogLabel: "requestId"
     }),
@@ -115,6 +125,7 @@ export const buildApp = async (options: BuildAppOptions = {}): Promise<FastifyIn
 
   app.setErrorHandler((error: FastifyError, request, reply) => {
     if (isAppError(error)) {
+      if (error.statusCode >= 500) request.log.error({ err: error }, "Upstream or server error")
       return reply
         .code(error.statusCode)
         .send(errorBody(request, error.code, error.message, error.details))
@@ -190,17 +201,10 @@ export const buildApp = async (options: BuildAppOptions = {}): Promise<FastifyIn
       protectedApi.addHook("onRequest", protectedApi.rateLimit())
       protectedApi.addHook("onRequest", protectedApi.authenticate)
 
-      protectedApi.get(
-        "/users/me",
-        {
-          schema: {
-            tags: ["Users"],
-            summary: "Lấy thông tin tài khoản hiện tại",
-            security: [{ bearerAuth: [] }]
-          }
-        },
-        async (request, reply) => ok(reply, request.user)
-      )
+      await protectedApi.register(userRoutes)
+      await protectedApi.register(jobDescriptionRoutes)
+      await protectedApi.register(interviewRoutes)
+      await protectedApi.register(cvRoutes)
     },
     { prefix: "/api/v1" }
   )
