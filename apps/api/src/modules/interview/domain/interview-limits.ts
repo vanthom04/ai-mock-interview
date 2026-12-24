@@ -5,5 +5,5 @@ export const INTERVIEW_LIMITS = {
   maxFollowUpsTotal: 6
 } as const
 
-// Rate limit khi thử nghiệm (docs/architecture.md)
-export const MAX_SESSIONS_PER_DAY = 3
+export const ANSWER_GRACE_SECONDS = 30
+export const MIN_QUESTION_SECONDS = 60

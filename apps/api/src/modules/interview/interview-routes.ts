@@ -10,6 +10,7 @@ import {
 
 import { db } from "@/db/client"
 import { createLlm } from "@/ai/create-llm"
+import { ValidationError } from "@/common/errors"
 import { successBody } from "@/common/response"
 import { createCvRepository } from "@/modules/cv/cv-repository"
 import { createUserProfileRepository } from "@/modules/auth/user-profile-repository"
@@ -86,6 +87,15 @@ export const interviewRoutes: FastifyPluginCallbackTypebox = (app, _options, don
         request,
         await sessions.answer(request.user.id, id, turnId, request.body.answerText)
       )
+    }
+  )
+
+  app.post(
+    "/interviews/:id/next-question",
+    { schema: { ...routeSchema("Khôi phục câu hỏi tiếp theo"), params: InterviewParamsSchema } },
+    async (request) => {
+      if (request.body !== undefined) throw new ValidationError([{ path: "/" }])
+      return successBody(request, await sessions.nextQuestion(request.user.id, request.params.id))
     }
   )
 

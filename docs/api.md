@@ -41,6 +41,7 @@ Mọi route yêu cầu header `Authorization: Bearer <JWT>`, trừ `healthz`. JW
 | GET    | `/api/v1/interviews/:id`                      | Có    | Trạng thái phiên                             |
 | POST   | `/api/v1/interviews/:id/start`                | Có    | Bắt đầu phiên                                |
 | POST   | `/api/v1/interviews/:id/turns/:turnId/answer` | Có    | Trả lời một câu                              |
+| POST   | `/api/v1/interviews/:id/next-question`        | Có    | Khôi phục câu hỏi tiếp theo                  |
 | POST   | `/api/v1/interviews/:id/finish`               | Có    | Kết thúc phiên                               |
 
 `GET /api/v1/users/me/profile` (cần auth) trả hồ sơ; chưa tạo hồ sơ thì trả `404` với mã `NOT_FOUND`.
@@ -51,20 +52,21 @@ Mọi route yêu cầu header `Authorization: Bearer <JWT>`, trừ `healthz`. JW
 
 `POST /api/v1/interviews` (cần auth) tạo phiên. Body: `cvId`, `role`, `level`, `interviewType`, `durationMinutes`, `language`; tùy chọn `jdId`, `storeAudio`. Trả `201`, trạng thái `READY` nếu CV đã phân tích xong, `DRAFT` nếu đang xử lý. Lỗi: `404 NOT_FOUND` (CV/JD không có hoặc của người khác), `409 PROFILE_REQUIRED`, `422 CV_PARSE_FAILED`.
 
-Phiên text (cần auth), cả bốn trả `InterviewState` gồm trạng thái phiên và danh sách lượt:
+Các API phiên phỏng vấn yêu cầu đăng nhập và trả về `InterviewState` gồm trạng thái phiên và danh sách lượt.
 
-- `GET /api/v1/interviews/:id`.
-- `POST /api/v1/interviews/:id/start`: chụp CV/JD, tạo câu hỏi đầu, `DRAFT`/`READY` sang `IN_PROGRESS`. Gọi lại khi đang chạy thì trả trạng thái hiện tại. Tối đa 3 phiên mỗi ngày (`429`), mỗi người một phiên đang chạy (`409 CONFLICT`).
-- `POST /api/v1/interviews/:id/turns/:turnId/answer`: body `answerText` (1–5000 ký tự). Trả lượt hỏi tiếp theo, hoặc `COMPLETING` khi hết câu hay hết giờ.
-- `POST /api/v1/interviews/:id/finish`: kết thúc, vào `COMPLETING`.
+- `GET /api/v1/interviews/:id` trả trạng thái mới nhất, gồm `endsAt` khi phiên đã bắt đầu.
+- `POST /api/v1/interviews/:id/start` chụp CV/JD và tạo câu hỏi đầu. Gọi lại khi đang chạy trả trạng thái hiện tại. Mỗi người chỉ có một phiên đang chạy (`409 CONFLICT`). Hạn mức `MAX_SESSIONS_PER_DAY` mặc định 3 phiên/ngày theo giờ Việt Nam (`429`).
+- `POST /api/v1/interviews/:id/turns/:turnId/answer` nhận `answerText` (1–5000 ký tự). Server lưu trước khi gọi AI. Gửi lại cùng nội dung sau khi làm sạch trả trạng thái hiện tại, đổi nội dung trả `409 SESSION_INVALID_STATE`.
+- `POST /api/v1/interviews/:id/next-question` từ chối body (`422`). Khi phiên đang chạy đã lưu câu trả lời cuối và thiếu lượt chờ, API tạo tiếp câu hỏi. Nếu đã có lượt chờ thì trả trạng thái hiện tại.
+- `POST /api/v1/interviews/:id/finish` kết thúc phiên với `USER_STOPPED`. Gọi lại sau khi kết thúc trả trạng thái hiện tại.
 
-Sai trạng thái trả `409 SESSION_INVALID_STATE`. Bản text chạy bằng REST; WebSocket sẽ thêm khi làm voice.
+Khi còn dưới 60 giây, server lưu câu trả lời rồi kết thúc với `TIME_LIMIT`. Server nhận câu đang dở đến 30 giây sau `endsAt`. Quá thời gian này, câu trả lời mới bị từ chối (`409`), phiên được đóng khi truy cập hoặc khi bộ quét chạy mỗi 60 giây.
 
 CV (cần auth):
 
 - `POST /api/v1/cvs`: `multipart/form-data`, một file ở trường `file`, PDF hoặc DOCX ≤ 5 MB. Trả `201` với `parseStatus: "PROCESSING"`, phân tích chạy nền. Lỗi: `409 PROFILE_REQUIRED`, `422 CV_INVALID_TYPE`, `413` khi file quá lớn, `502` khi không lưu được file.
 - `GET /api/v1/cvs/:cvId`: trạng thái và `profile`. `parseErrorCode` là `UNSUPPORTED_SCAN` hoặc `CV_PARSE_FAILED`.
-- `DELETE /api/v1/cvs/:cvId`: `204`. `409 CONFLICT` nếu CV đang gắn với phiên chưa kết thúc.
+- `DELETE /api/v1/cvs/:cvId`: `204`. `409 CONFLICT` nếu CV còn gắn với phiên `DRAFT`, `READY` hoặc `IN_PROGRESS`. Có thể xóa khi phiên đã sang `COMPLETING`.
 
 `healthz` trả `{ status: "ok", database: "up" }`, hoặc `{ status: "degraded", database: "down" }` khi không ping được DB (vẫn là HTTP 200).
 

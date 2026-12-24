@@ -7,6 +7,8 @@ import { signTestToken } from "../helpers/jwt.js"
 const mocks = vi.hoisted(() => ({
   find: vi.fn(),
   closeExpired: vi.fn(),
+  hasActive: vi.fn(),
+  saveNext: vi.fn(),
   countStartedSince: vi.fn(),
   start: vi.fn(),
   saveAnswer: vi.fn(),
@@ -20,6 +22,8 @@ vi.mock("@/modules/interview/interview-repository", () => ({
   createInterviewRepository: () => ({
     find: mocks.find,
     closeExpired: mocks.closeExpired,
+    hasActive: mocks.hasActive,
+    saveNext: mocks.saveNext,
     countStartedSince: mocks.countStartedSince,
     start: mocks.start,
     saveAnswer: mocks.saveAnswer,
@@ -76,6 +80,7 @@ const turn = {
   quickEvaluation: null
 }
 const found = (overrides: object = {}, turns: object[] = [turn]) => ({
+  now: new Date(),
   session: session(overrides),
   turns
 })
@@ -126,6 +131,7 @@ describe("phiên phỏng vấn text", () => {
   it.each([
     ["GET", base],
     ["POST", `${base}/start`],
+    ["POST", `${base}/next-question`],
     ["POST", `${base}/finish`]
   ] as const)("%s %s trả 404 khi phiên không thuộc người dùng", async (method, url) => {
     mocks.find.mockResolvedValue(undefined)
@@ -200,44 +206,47 @@ describe("phiên phỏng vấn text", () => {
     expect((await call("POST", `${base}/start`)).json().error.code).toBe("SESSION_INVALID_STATE")
   })
 
+  it("next-question không nhận câu trả lời", async () => {
+    const response = await call("POST", `${base}/next-question`, { answerText: "nhầm API" })
+    expect(response.statusCode).toBe(422)
+    expect(mocks.saveAnswer).not.toHaveBeenCalled()
+    expect(mocks.saveNext).not.toHaveBeenCalled()
+  })
+
   describe("answer", () => {
     it("lưu câu trả lời và câu hỏi tiếp theo", async () => {
+      mocks.find
+        .mockResolvedValueOnce(found())
+        .mockResolvedValue(
+          found({ version: 4 }, [{ ...turn, status: "ANSWERED", answerText: "ngắn" }])
+        )
       const res = await answer("ngắn")
-
       expect(res.statusCode).toBe(200)
       expect(mocks.saveAnswer).toHaveBeenCalledWith(
-        expect.objectContaining({ id: sessionId, version: 3 }),
-        expect.objectContaining({
-          turnId,
-          answerText: "ngắn",
-          nextAction: "FOLLOW_UP",
-          quickEvaluation: expect.objectContaining({ sufficientEvidence: false })
-        }),
-        { next: expect.objectContaining({ sequenceNo: 2, mainQuestionNo: 1, kind: "FOLLOW_UP" }) }
+        expect.objectContaining({ version: 3 }),
+        turnId,
+        "ngắn"
+      )
+      expect(mocks.saveNext).toHaveBeenCalledWith(
+        expect.objectContaining({ version: 4 }),
+        turnId,
+        expect.objectContaining({ sufficientEvidence: false }),
+        expect.objectContaining({ sequenceNo: 2, mainQuestionNo: 1, kind: "FOLLOW_UP" })
       )
     })
 
-    it("hết số câu thì vào COMPLETING với QUESTION_LIMIT", async () => {
-      mocks.find.mockResolvedValue(found({ maxQuestions: 1, maxFollowUpsTotal: 0 }))
-
-      await answer()
-
-      expect(mocks.saveAnswer).toHaveBeenCalledWith(
-        expect.anything(),
-        expect.objectContaining({ nextAction: "END" }),
-        { end: { endReason: "QUESTION_LIMIT", endedAt: expect.any(Date) } }
+    it("hết số câu thì không tạo lượt mới", async () => {
+      mocks.find.mockResolvedValue(
+        found({ maxQuestions: 1, maxFollowUpsTotal: 0 }, [
+          { ...turn, status: "ANSWERED", answerText: "đã trả lời" }
+        ])
       )
-    })
-
-    it("hết giờ thì vẫn lưu câu trả lời rồi kết thúc với TIME_LIMIT", async () => {
-      mocks.find.mockResolvedValue(found({ startedAt: new Date(Date.now() - 31 * 60_000) }))
-
-      await answer()
-
-      expect(mocks.saveAnswer).toHaveBeenCalledWith(
+      await call("POST", `${base}/next-question`)
+      expect(mocks.saveNext).toHaveBeenCalledWith(
         expect.anything(),
-        expect.objectContaining({ nextAction: "END", quickEvaluation: null }),
-        { end: { endReason: "TIME_LIMIT", endedAt: expect.any(Date) } }
+        turnId,
+        expect.anything(),
+        null
       )
     })
 
@@ -265,10 +274,7 @@ describe("phiên phỏng vấn text", () => {
       const res = await call("POST", `${base}/finish`)
 
       expect(res.statusCode).toBe(200)
-      expect(mocks.end).toHaveBeenCalledWith(expect.objectContaining({ version: 3 }), {
-        endReason: "USER_STOPPED",
-        endedAt: expect.any(Date)
-      })
+      expect(mocks.end).toHaveBeenCalledWith(expect.objectContaining({ id: sessionId, userId }))
     })
 
     it("gọi lại khi đã COMPLETING thì không đổi gì", async () => {

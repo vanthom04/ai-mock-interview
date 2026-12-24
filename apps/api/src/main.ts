@@ -2,9 +2,10 @@ import { env } from "@/config/env"
 import { buildApp } from "@/app"
 import { closeDatabase, db } from "@/db/client"
 import { createCvRepository } from "@/modules/cv/cv-repository"
+import { createInterviewRepository } from "@/modules/interview/interview-repository"
 import { serializeError } from "@/common/serialize-error"
 
-const STALE_CV_CHECK_INTERVAL_MS = 60_000
+const RECOVERY_INTERVAL_MS = 60_000
 
 process.on("unhandledRejection", (reason) => {
   console.error("Unhandled rejection: ", serializeError(reason))
@@ -48,13 +49,17 @@ const main = async () => {
 
     // Job phân tích CV nằm trong bộ nhớ nên phải dọn CV kẹt khi khởi động và định kỳ
     const cvRepository = createCvRepository(db)
-    const failStaleCvs = () => {
+    const interviews = createInterviewRepository(db)
+    const recover = () => {
+      interviews.closeExpired().catch((err: unknown) => {
+        app.log.error({ err }, "Failed to close expired interviews")
+      })
       cvRepository.failStale().catch((err: unknown) => {
         app.log.error({ err }, "Failed to recover stale CVs")
       })
     }
-    failStaleCvs()
-    setInterval(failStaleCvs, STALE_CV_CHECK_INTERVAL_MS).unref()
+    recover()
+    setInterval(recover, RECOVERY_INTERVAL_MS).unref()
   } catch (err) {
     app.log.error(err, "Failed to start server")
     process.exit(1)

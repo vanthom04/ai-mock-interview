@@ -26,6 +26,7 @@ describe("config/env", () => {
   })
 
   it("ép kiểu chuỗi sang số / boolean và tách CORS_ORIGIN thành mảng", async () => {
+    vi.stubEnv("MAX_SESSIONS_PER_DAY", "10")
     vi.stubEnv("PORT", "8080")
     vi.stubEnv("SWAGGER_ENABLED", "false")
     vi.stubEnv("STORAGE_URL_EXPIRES_SECONDS", "120")
@@ -33,6 +34,7 @@ describe("config/env", () => {
 
     const env = await loadEnv()
 
+    expect(env.MAX_SESSIONS_PER_DAY).toBe(10)
     expect(env.PORT).toBe(8080)
     expect(env.SWAGGER_ENABLED).toBe(false)
     expect(env.STORAGE_URL_EXPIRES_SECONDS).toBe(120)
@@ -46,6 +48,7 @@ describe("config/env", () => {
       "SWAGGER_ENABLED",
       "LOG_LEVEL",
       "CORS_ORIGIN",
+      "MAX_SESSIONS_PER_DAY",
       "RATE_LIMIT_MAX"
     ]) {
       vi.stubEnv(key, undefined)
@@ -54,6 +57,7 @@ describe("config/env", () => {
     const env = await loadEnv()
 
     expect(env).toMatchObject({
+      MAX_SESSIONS_PER_DAY: 3,
       PORT: 3000,
       HOST: "0.0.0.0",
       SWAGGER_ENABLED: true,

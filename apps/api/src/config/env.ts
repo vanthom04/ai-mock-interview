@@ -37,6 +37,7 @@ const EnvSchema = Type.Object({
 
   // === Rate limit ===
   RATE_LIMIT_MAX: Type.Integer({ default: 100 }),
+  MAX_SESSIONS_PER_DAY: Type.Integer({ minimum: 1, default: 3 }),
   RATE_LIMIT_WINDOW: Type.String({ default: "1 minute" }),
 
   // === Swagger ===
