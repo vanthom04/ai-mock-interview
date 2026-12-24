@@ -5,7 +5,7 @@ import { testKeyResolver } from "./jwt"
 
 let app: FastifyInstance | null = null
 
-/** Build một lần, dùng lại trong cùng test file. DB đã được mock trong tests/helpers/setup.ts. */
+/** Khởi tạo một lần, dùng lại trong cùng tệp test. */
 export const getTestApp = async (): Promise<FastifyInstance> => {
   if (app !== null) return app
   app = await buildApp({ authKeyResolver: testKeyResolver })

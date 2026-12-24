@@ -2,7 +2,7 @@ import path from "node:path"
 
 import { defineConfig } from "vitest/config"
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   resolve: {
     alias: {
       "@": path.resolve(import.meta.dirname, "./src")
@@ -17,9 +17,10 @@ export default defineConfig({
     testTimeout: 10_000,
     hookTimeout: 30_000,
 
-    setupFiles: ["tests/helpers/setup.ts"],
-    include: ["tests/**/*.test.ts", "src/**/*.test.ts"],
-    exclude: ["node_modules", "dist"],
+    globalSetup: mode === "db" ? ["tests/db/database.ts"] : [],
+    setupFiles: [mode === "db" ? "tests/db/setup.ts" : "tests/helpers/setup.ts"],
+    include: mode === "db" ? ["tests/db/**/*.test.ts"] : ["tests/**/*.test.ts", "src/**/*.test.ts"],
+    exclude: mode === "db" ? [] : ["node_modules", "dist", "tests/db/**"],
 
     coverage: {
       provider: "v8",
@@ -37,4 +38,4 @@ export default defineConfig({
       thresholds: { lines: 70, functions: 70, branches: 60 }
     }
   }
-})
+}))
