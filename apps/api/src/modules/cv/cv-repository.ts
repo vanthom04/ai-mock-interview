@@ -4,7 +4,7 @@ import { and, eq, inArray, lt, notExists, sql } from "drizzle-orm"
 
 import { cvDocuments, interviewSessions } from "@/db/schema"
 
-const UNFINISHED_STATUSES = ["DRAFT", "READY", "IN_PROGRESS", "COMPLETING"] as const
+const UNFINISHED_STATUSES = ["DRAFT", "READY", "IN_PROGRESS"] as const
 
 type ParsedValues = Pick<
   typeof cvDocuments.$inferInsert,

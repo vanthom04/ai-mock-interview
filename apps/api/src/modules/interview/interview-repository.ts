@@ -1,48 +1,47 @@
 import type { db } from "@/db/client"
-import type { SessionEndReason, TurnNextAction } from "@mock-interview/contracts"
 
 import { and, asc, count, eq, gte, inArray, sql } from "drizzle-orm"
 
 import { interviewSessions, interviewTurns } from "@/db/schema"
+import { ANSWER_GRACE_SECONDS, MIN_QUESTION_SECONDS } from "./domain/interview-limits"
 
 type SessionRow = typeof interviewSessions.$inferSelect
-type NewTurn = Omit<typeof interviewTurns.$inferInsert, "sessionId">
+type NewTurn = Omit<typeof interviewTurns.$inferInsert, "sessionId" | "askedAt">
 type SessionVersion = Pick<SessionRow, "id" | "version">
 
-interface SessionEnd {
-  endReason: SessionEndReason
-  endedAt: Date
-}
-
-interface Answer {
-  turnId: string
-  answerText: string
-  quickEvaluation: Record<string, unknown> | null
-  nextAction: TurnNextAction
-}
+const deadline = sql`${interviewSessions.startedAt} + ${interviewSessions.durationMinutes} * interval '1 minute'`
+const expired = sql`${deadline} + ${ANSWER_GRACE_SECONDS} * interval '1 second' < statement_timestamp()`
+const tooLateForQuestion = sql`${deadline} < statement_timestamp() + ${MIN_QUESTION_SECONDS} * interval '1 second'`
+const databaseTime = sql`statement_timestamp()`.mapWith(interviewTurns.askedAt)
 
 export const createInterviewRepository = (database: typeof db) => {
   type Transaction = Parameters<Parameters<typeof database.transaction>[0]>[0]
 
-  // Optimistic concurrency: chỉ đổi khi phiên chưa bị request khác đổi trước
+  // Cả hai giao dịch đều giành quyền ghi bằng version, không giữ khóa lúc gọi AI.
   const advance = async (
     tx: Transaction,
     session: SessionVersion,
-    from: SessionRow["status"][],
-    values: Partial<typeof interviewSessions.$inferInsert>
+    phase: "answer" | "next" | "last"
   ) => {
-    const updated = await tx
+    const finish = phase === "last" ? sql`true` : tooLateForQuestion
+    const [updated] = await tx
       .update(interviewSessions)
-      .set({ ...values, version: session.version + 1 })
+      .set({
+        version: session.version + 1,
+        status: sql`case when ${finish} then 'COMPLETING'::session_status else ${interviewSessions.status} end`,
+        endReason: sql`case when ${tooLateForQuestion} then 'TIME_LIMIT'::session_end_reason when ${finish} then 'QUESTION_LIMIT'::session_end_reason end`,
+        endedAt: sql`case when ${finish} then least(${deadline}, statement_timestamp()) end`
+      })
       .where(
         and(
           eq(interviewSessions.id, session.id),
           eq(interviewSessions.version, session.version),
-          inArray(interviewSessions.status, from)
+          eq(interviewSessions.status, "IN_PROGRESS"),
+          phase === "answer" ? sql`not (${expired})` : undefined
         )
       )
-      .returning({ id: interviewSessions.id })
-    return updated.length > 0
+      .returning({ status: interviewSessions.status })
+    return updated?.status
   }
 
   const interruptPending = (tx: Transaction, sessionIds: string[]) =>
@@ -65,23 +64,36 @@ export const createInterviewRepository = (database: typeof db) => {
     },
 
     async find(sessionId: string, userId: string) {
-      const [session] = await database
-        .select()
-        .from(interviewSessions)
-        .where(and(eq(interviewSessions.id, sessionId), eq(interviewSessions.userId, userId)))
-      if (session === undefined) return undefined
+      return database.transaction(
+        async (tx) => {
+          const [row] = await tx
+            .select({ session: interviewSessions, now: databaseTime })
+            .from(interviewSessions)
+            .where(and(eq(interviewSessions.id, sessionId), eq(interviewSessions.userId, userId)))
+          if (!row) return undefined
+          const turns = await tx
+            .select()
+            .from(interviewTurns)
+            .where(eq(interviewTurns.sessionId, sessionId))
+            .orderBy(asc(interviewTurns.sequenceNo))
+          return { ...row, turns }
+        },
+        { isolationLevel: "repeatable read", accessMode: "read only" }
+      )
+    },
 
-      const turns = await database
-        .select()
-        .from(interviewTurns)
-        .where(eq(interviewTurns.sessionId, sessionId))
-        .orderBy(asc(interviewTurns.sequenceNo))
-      return { session, turns }
+    async hasActive(userId: string) {
+      const [row] = await database
+        .select({ id: interviewSessions.id })
+        .from(interviewSessions)
+        .where(
+          and(eq(interviewSessions.userId, userId), eq(interviewSessions.status, "IN_PROGRESS"))
+        )
+      return row !== undefined
     },
 
     /** Phiên bỏ dở đã quá giờ không được chặn phiên mới. */
-    async closeExpired(userId: string) {
-      const deadline = sql`${interviewSessions.startedAt} + ${interviewSessions.durationMinutes} * interval '1 minute'`
+    async closeExpired(userId?: string) {
       await database.transaction(async (tx) => {
         const closed = await tx
           .update(interviewSessions)
@@ -93,9 +105,9 @@ export const createInterviewRepository = (database: typeof db) => {
           })
           .where(
             and(
-              eq(interviewSessions.userId, userId),
+              userId === undefined ? undefined : eq(interviewSessions.userId, userId),
               eq(interviewSessions.status, "IN_PROGRESS"),
-              sql`${deadline} <= now()`
+              expired
             )
           )
           .returning({ id: interviewSessions.id })
@@ -118,42 +130,98 @@ export const createInterviewRepository = (database: typeof db) => {
 
     start(session: SessionVersion, snapshot: Record<string, unknown>, turn: NewTurn) {
       return database.transaction(async (tx) => {
-        const started = await advance(tx, session, ["DRAFT", "READY"], {
-          status: "IN_PROGRESS",
-          startedAt: new Date(),
-          contextSnapshot: snapshot
-        })
-        if (started) await tx.insert(interviewTurns).values({ ...turn, sessionId: session.id })
-        return started
-      })
-    },
-
-    saveAnswer(
-      session: SessionVersion,
-      { turnId, ...answer }: Answer,
-      outcome: { next: NewTurn } | { end: SessionEnd }
-    ) {
-      return database.transaction(async (tx) => {
-        // Đổi phiên trước để khóa dòng: hai câu trả lời đồng thời chỉ một cái qua được
-        const changes = "end" in outcome ? { status: "COMPLETING" as const, ...outcome.end } : {}
-        if (!(await advance(tx, session, ["IN_PROGRESS"], changes))) return false
-
+        const [started] = await tx
+          .update(interviewSessions)
+          .set({
+            status: "IN_PROGRESS",
+            version: session.version + 1,
+            startedAt: sql`now()`,
+            contextSnapshot: snapshot
+          })
+          .where(
+            and(
+              eq(interviewSessions.id, session.id),
+              eq(interviewSessions.version, session.version),
+              inArray(interviewSessions.status, ["DRAFT", "READY"])
+            )
+          )
+          .returning({ id: interviewSessions.id })
+        if (!started) return false
         await tx
-          .update(interviewTurns)
-          .set({ ...answer, status: "ANSWERED", answeredAt: new Date() })
-          .where(and(eq(interviewTurns.id, turnId), eq(interviewTurns.sessionId, session.id)))
-        if ("next" in outcome) {
-          await tx.insert(interviewTurns).values({ ...outcome.next, sessionId: session.id })
-        }
+          .insert(interviewTurns)
+          .values({ ...turn, sessionId: session.id, askedAt: sql`now()` })
         return true
       })
     },
 
-    end(session: SessionVersion, end: SessionEnd) {
+    saveAnswer(session: SessionVersion, turnId: string, answerText: string) {
       return database.transaction(async (tx) => {
-        const ended = await advance(tx, session, ["IN_PROGRESS"], { status: "COMPLETING", ...end })
+        const status = await advance(tx, session, "answer")
+        if (!status) return false
+        const [saved] = await tx
+          .update(interviewTurns)
+          .set({
+            answerText,
+            status: "ANSWERED",
+            answeredAt: sql`now()`,
+            nextAction: status === "COMPLETING" ? "END" : null
+          })
+          .where(
+            and(
+              eq(interviewTurns.id, turnId),
+              eq(interviewTurns.sessionId, session.id),
+              eq(interviewTurns.status, "AWAITING_ANSWER")
+            )
+          )
+          .returning({ id: interviewTurns.id })
+        if (!saved) tx.rollback()
+        return true
+      })
+    },
+
+    saveNext(
+      session: SessionVersion,
+      turnId: string,
+      quickEvaluation: Record<string, unknown> | null,
+      next: NewTurn | null
+    ) {
+      return database.transaction(async (tx) => {
+        const status = await advance(tx, session, next ? "next" : "last")
+        if (!status) return
+        const pending = status === "IN_PROGRESS" ? next : null
+        await tx
+          .update(interviewTurns)
+          .set({
+            quickEvaluation,
+            nextAction: !pending ? "END" : pending.kind === "FOLLOW_UP" ? "FOLLOW_UP" : "NEXT_TOPIC"
+          })
+          .where(and(eq(interviewTurns.id, turnId), eq(interviewTurns.sessionId, session.id)))
+        if (pending)
+          await tx
+            .insert(interviewTurns)
+            .values({ ...pending, sessionId: session.id, askedAt: sql`now()` })
+      })
+    },
+
+    end(session: Pick<SessionRow, "id" | "userId">) {
+      return database.transaction(async (tx) => {
+        const [ended] = await tx
+          .update(interviewSessions)
+          .set({
+            status: "COMPLETING",
+            version: sql`${interviewSessions.version} + 1`,
+            endReason: sql`case when ${expired} then 'TIME_LIMIT'::session_end_reason else 'USER_STOPPED'::session_end_reason end`,
+            endedAt: sql`least(${deadline},statement_timestamp())`
+          })
+          .where(
+            and(
+              eq(interviewSessions.id, session.id),
+              eq(interviewSessions.userId, session.userId),
+              eq(interviewSessions.status, "IN_PROGRESS")
+            )
+          )
+          .returning({ id: interviewSessions.id })
         if (ended) await interruptPending(tx, [session.id])
-        return ended
       })
     }
   }

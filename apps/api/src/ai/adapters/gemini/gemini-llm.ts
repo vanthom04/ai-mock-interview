@@ -17,10 +17,11 @@ import {
 } from "@/ai/prompts/v1"
 
 const BASE_URL = "https://generativelanguage.googleapis.com/v1beta/models"
-const TIMEOUT_MS = 60_000
+const CV_TIMEOUT_MS = 60_000
+const JD_TIMEOUT_MS = 25_000
 // Người dùng đang chờ câu hỏi: quá hạn thì dùng câu dự phòng
 const INTERVIEW_TIMEOUT_MS = 20_000
-// Một lần gọi đầu và tối đa một lần sửa
+// Lỗi mạng và lỗi đầu ra dùng chung một lần thử lại
 const MAX_ATTEMPTS = 2
 
 const ResponseSchema = Type.Object({
@@ -61,7 +62,7 @@ const parseJson = (text: string): unknown => {
 }
 
 export const createGeminiLlm = ({ apiKey, model, fetchFn = fetch }: GeminiOptions): LlmPort => {
-  const call = async (body: object, timeoutMs: number) => {
+  const call = async (body: object, signal: AbortSignal, canRetry: boolean) => {
     let response: Response
     let payload: unknown
     try {
@@ -72,19 +73,25 @@ export const createGeminiLlm = ({ apiKey, model, fetchFn = fetch }: GeminiOption
           "x-goog-api-key": apiKey
         },
         body: JSON.stringify(body),
-        signal: AbortSignal.timeout(timeoutMs)
+        signal
       })
       payload = response.ok ? await response.json() : undefined
     } catch (error) {
-      if (error instanceof Error && error.name === "TimeoutError") {
+      if (signal.aborted || (error instanceof Error && error.name === "TimeoutError")) {
         throw new AiProviderTimeoutError()
       }
+      if (canRetry) return undefined
       throw new BadGatewayError("Gemini")
     }
 
     // Chỉ ghi mã HTTP: nội dung lỗi có thể lặp lại dữ liệu gửi lên
-    if (!response.ok) throw new BadGatewayError(`Gemini HTTP ${response.status}`)
-    if (!Value.Check(ResponseSchema, payload)) throw new BadGatewayError("Gemini")
+    if (signal.aborted) throw new AiProviderTimeoutError()
+    if (!response.ok) {
+      await response.body?.cancel()
+      if (canRetry && (response.status === 429 || response.status >= 500)) return undefined
+      throw new BadGatewayError(`Gemini HTTP ${response.status}`)
+    }
+    if (!Value.Check(ResponseSchema, payload)) return undefined
     return payload
   }
 
@@ -92,19 +99,23 @@ export const createGeminiLlm = ({ apiKey, model, fetchFn = fetch }: GeminiOption
     schema: T,
     instruction: string,
     document: string,
-    timeoutMs = TIMEOUT_MS
+    timeoutMs: number
   ): Promise<LlmResult<Static<T>>> => {
+    const signal = AbortSignal.timeout(timeoutMs)
     const parts = [{ text: `<document>\n${document}\n</document>` }]
 
     for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt += 1) {
+      if (signal.aborted) throw new AiProviderTimeoutError()
       const response = await call(
         {
           systemInstruction: { parts: [{ text: instruction }] },
           contents: [{ role: "user", parts }],
           generationConfig: { responseMimeType: "application/json", responseJsonSchema: schema }
         },
-        timeoutMs
+        signal,
+        attempt < MAX_ATTEMPTS
       )
+      if (!response) continue
 
       const candidate = response.candidates?.[0]
       const text = (candidate?.content?.parts ?? [])
@@ -128,8 +139,9 @@ export const createGeminiLlm = ({ apiKey, model, fetchFn = fetch }: GeminiOption
   }
 
   return {
-    analyzeCv: (cvText) => generate(CandidateProfileSchema, CV_PROFILE_PROMPT, cvText),
-    summarizeJd: (jdText) => generate(JdSummarySchema, JD_SUMMARY_PROMPT, jdText),
+    analyzeCv: (cvText) =>
+      generate(CandidateProfileSchema, CV_PROFILE_PROMPT, cvText, CV_TIMEOUT_MS),
+    summarizeJd: (jdText) => generate(JdSummarySchema, JD_SUMMARY_PROMPT, jdText, JD_TIMEOUT_MS),
     interviewerMove: (context) =>
       generate(
         InterviewerMoveSchema,

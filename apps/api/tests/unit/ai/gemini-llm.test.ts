@@ -76,13 +76,32 @@ describe("Gemini LLM", () => {
   })
 
   it("báo 502 kèm mã HTTP khi Gemini từ chối, không gọi lại", async () => {
-    const { llm, fetchFn } = setup(new Response("{}", { status: 429 }))
+    const { llm, fetchFn } = setup(new Response("{}", { status: 403 }))
 
     await expect(llm.summarizeJd("JD")).rejects.toMatchObject({
       statusCode: 502,
-      message: expect.stringContaining("429")
+      message: expect.stringContaining("403")
     })
     expect(fetchFn).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([429, 500, 503])("thử lại HTTP %i trong cùng hạn 25 giây của JD", async (status) => {
+    const timeout = vi.spyOn(AbortSignal, "timeout")
+    try {
+      const { llm, fetchFn } = setup(new Response(null, { status }), reply(JSON.stringify(summary)))
+      await expect(llm.summarizeJd("JD")).resolves.toMatchObject({ data: summary })
+      expect(timeout).toHaveBeenCalledWith(25_000)
+      expect(fetchFn.mock.calls[0]?.[1]?.signal).toBe(fetchFn.mock.calls[1]?.[1]?.signal)
+    } finally {
+      timeout.mockRestore()
+    }
+  })
+
+  it("lỗi mạng rồi sai schema không được thử lần thứ ba", async () => {
+    const { llm, fetchFn } = setup()
+    fetchFn.mockRejectedValueOnce(new TypeError("network")).mockResolvedValueOnce(reply("{}"))
+    await expect(llm.summarizeJd("JD")).rejects.toMatchObject({ statusCode: 502 })
+    expect(fetchFn).toHaveBeenCalledTimes(2)
   })
 
   it("báo AI_PROVIDER_TIMEOUT khi quá thời gian chờ", async () => {

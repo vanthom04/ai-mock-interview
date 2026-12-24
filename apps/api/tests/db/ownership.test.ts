@@ -103,6 +103,7 @@ describe("T17 – phân quyền tài nguyên", () => {
     { method: "DELETE", path: `/cvs/${cv}` },
     { method: "GET", path: base },
     { method: "POST", path: `${base}/start` },
+    { method: "POST", path: `${base}/next-question` },
     { method: "POST", path: `${base}/finish` },
     { method: "POST", path: `${base}/turns/${turn}/answer`, payload: { answerText: "Trả lời" } },
     {

@@ -49,7 +49,7 @@ Neon Auth (Managed Better Auth, đang Beta) lo đăng ký, đăng nhập, mật 
 
 ## Phiên text (hiện tại)
 
-`start` chụp CV/JD vào phiên rồi tạo câu hỏi đầu; mỗi `answer` lưu câu trả lời và tạo lượt kế; `finish` hoặc hết câu, hết giờ đưa phiên vào `COMPLETING`. Model đề xuất câu follow-up và câu mới trong cùng một lần gọi, Orchestrator (`modules/interview/domain/orchestrator.ts`) quyết định. Model lỗi hoặc quá 20 giây mỗi lần gọi thì dùng câu dự phòng.
+`start` chụp CV/JD vào phiên rồi tạo câu hỏi đầu; `answer` lưu câu trả lời và tăng phiên bản trong giao dịch đầu. API gọi AI ngoài giao dịch. Giao dịch sau chỉ ghi đánh giá và lượt mới nếu phiên vẫn đang chạy ở đúng phiên bản. Khi bị gián đoạn, `next-question` tiếp tục từ câu trả lời đã lưu; `finish` hoặc hết câu, hết giờ đưa phiên vào `COMPLETING`. Model đề xuất câu follow-up và câu mới trong cùng một lần gọi, Orchestrator (`modules/interview/domain/orchestrator.ts`) quyết định. Câu hỏi dùng hạn tổng 20 giây, tóm tắt JD 25 giây và phân tích CV 60 giây. Mỗi tác vụ thử lại tối đa một lần trong cùng hạn khi gặp lỗi schema, mạng, HTTP 429 hoặc 5xx. Nếu AI thất bại khi tạo câu hỏi, hệ thống dùng câu dự phòng.
 
 ## Voice loop
 
@@ -95,7 +95,7 @@ Các giá trị này gom trong một hằng số `INTERVIEW_LIMITS`.
 | Im lặng             | Cảnh báo sau 8 giây, kết thúc lượt sau 15 giây |
 | Retry AI            | Tối đa 1 lần mỗi tác vụ                        |
 | Lưu audio           | Mặc định tắt, chỉ bật khi người dùng đồng ý    |
-| Rate limit          | 3 phiên mỗi ngày mỗi user khi thử nghiệm       |
+| Rate limit          | `MAX_SESSIONS_PER_DAY` mặc định 3 phiên/ngày/người       |
 
 ## Rubric đánh giá
 
