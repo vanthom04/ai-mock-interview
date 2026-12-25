@@ -14,6 +14,19 @@ const toFakeResult = <T>(onUsage: UsageListener | undefined, data: T): Promise<L
 }
 
 export const createFakeLlm = (): LlmPort => ({
+  evaluateInterview: ({ rubric, transcript, language }, onUsage) => {
+    const evidence = transcript
+      .slice(0, 1)
+      .map(({ turnId, answer }) => ({ turnId, quote: answer.slice(0, 100) }))
+    const summary = language === "vi" ? "[mẫu] Báo cáo luyện tập" : "[sample] Practice report"
+    return toFakeResult(onUsage, {
+      criteria: rubric.map(({ key }) => ({ key, score: 7, reason: summary, evidence })),
+      strengths: [],
+      improvements: [],
+      actionPlan: [],
+      summary
+    })
+  },
   analyzeCv: (_cvText, onUsage) =>
     toFakeResult(onUsage, {
       skills: [{ name: "TypeScript", evidence: "[mẫu] Kỹ năng: TypeScript" }],

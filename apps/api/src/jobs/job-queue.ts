@@ -1,5 +1,4 @@
-// shortcut: hàng đợi trong bộ nhớ, chạy lần lượt, mất việc khi restart (job phục hồi sẽ đánh FAILED);
-// chuyển sang hàng đợi bền khi chạy nhiều instance
+// Hàng đợi trong tiến trình chạy tuần tự. Mỗi module tự khôi phục công việc từ DB khi khởi động.
 export const createJobQueue = (onError: (error: unknown) => void) => {
   let tail = Promise.resolve()
 

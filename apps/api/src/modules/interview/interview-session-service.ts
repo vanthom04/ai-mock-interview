@@ -45,6 +45,7 @@ interface SessionDependencies {
   profileRepository: Pick<UserProfileRepository, "findByUserId">
   cvRepository: Pick<CvRepository, "findOwned">
   jobDescriptionRepository: Pick<JobDescriptionRepository, "findOwned">
+  enqueueReport: (session: Pick<Session, "id" | "version">) => void
   usageFor: UsageRecorder
   llm: Pick<LlmPort, "interviewerMove" | "planInterview">
   logError: (message: string, details: object) => void
@@ -112,8 +113,13 @@ export const createInterviewSessionService = ({
   jobDescriptionRepository,
   llm,
   usageFor,
+  enqueueReport,
   logError
 }: SessionDependencies) => {
+  const closeExpired = async (userId: string) => {
+    const closed = await repository.closeExpired(userId)
+    closed.forEach(enqueueReport)
+  }
   const load = async (userId: string, sessionId: string): Promise<StoredSession> => {
     if ((await profileRepository.findByUserId(userId)) === undefined) {
       throw new ProfileRequiredError()
@@ -126,11 +132,12 @@ export const createInterviewSessionService = ({
       deadline &&
       stored.now.getTime() > deadline.getTime() + ANSWER_GRACE_SECONDS * 1000
     ) {
-      await repository.closeExpired(userId)
+      await closeExpired(userId)
       const closed = await repository.find(sessionId, userId)
       if (!closed) throw new NotFoundError("Interview")
       return closed
     }
+    if (stored.session.status === "COMPLETING") enqueueReport(stored.session)
     return stored
   }
 
@@ -254,7 +261,7 @@ export const createInterviewSessionService = ({
       }
 
       const snapshot = await takeSnapshot(userId, session)
-      await repository.closeExpired(userId)
+      await closeExpired(userId)
       if (await repository.hasActive(userId))
         throw new ConflictError("Another interview is in progress")
       const startedToday = await repository.countStartedSince(userId, startOfLocalDay(stored.now))

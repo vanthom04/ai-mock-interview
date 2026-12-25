@@ -1,5 +1,6 @@
 import {
   CandidateProfileSchema,
+  ReportDraftSchema,
   InterviewerMoveSchema,
   InterviewPlanSchema,
   JdSummarySchema
@@ -9,8 +10,11 @@ import { Value } from "typebox/value"
 
 import type { AiAttempt, LlmPort, LlmResult, UsageListener } from "@/ai/ports/llm-port"
 
+import { reviewDraft } from "@/modules/evaluation/rubric"
 import { AiProviderTimeoutError, BadGatewayError } from "@/common/errors"
 import {
+  REPORT_PROMPT,
+  REPORT_PROMPT_VERSION,
   CV_PROFILE_PROMPT,
   INTERVIEW_PROMPT,
   JD_SUMMARY_PROMPT,
@@ -125,7 +129,8 @@ export const createGeminiLlm = ({ apiKey, model, fetchFn = fetch }: GeminiOption
     promptVersion: string,
     document: string,
     timeoutMs: number,
-    onUsage?: UsageListener
+    onUsage?: UsageListener,
+    validate?: (value: Static<T>, last: boolean) => boolean
   ): Promise<LlmResult<Static<T>>> => {
     const signal = AbortSignal.timeout(timeoutMs)
     const parts = [
@@ -161,6 +166,12 @@ export const createGeminiLlm = ({ apiKey, model, fetchFn = fetch }: GeminiOption
         const data = candidate?.finishReason === "STOP" ? parseJson(text) : undefined
 
         if (Value.Check(schema, data)) {
+          if (validate && !validate(data, attempt === MAX_ATTEMPTS)) {
+            parts[1] = {
+              text: "Sửa lại đúng các key trong rubric, mỗi key một lần. Mỗi điểm và nhận xét phải dẫn nguyên văn từ answer đúng turnId."
+            }
+            continue
+          }
           outcome = "OK"
           return { data, modelId: response.modelVersion ?? model, promptVersion }
         }
@@ -188,6 +199,19 @@ export const createGeminiLlm = ({ apiKey, model, fetchFn = fetch }: GeminiOption
   }
 
   return {
+    evaluateInterview: (context, onUsage) =>
+      generate(
+        ReportDraftSchema,
+        REPORT_PROMPT,
+        REPORT_PROMPT_VERSION,
+        JSON.stringify(context),
+        50_000,
+        onUsage,
+        (draft, last) => {
+          const reviewed = reviewDraft(draft, context)
+          return reviewed !== null && (last || !reviewed.needsRepair)
+        }
+      ),
     analyzeCv: (cvText, onUsage) =>
       generate(
         CandidateProfileSchema,

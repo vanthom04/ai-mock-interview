@@ -44,6 +44,8 @@ Mọi route yêu cầu header `Authorization: Bearer <JWT>`, trừ `healthz`. JW
 | POST   | `/api/v1/interviews/:id/start`                | Có    | Bắt đầu phiên                                |
 | POST   | `/api/v1/interviews/:id/turns/:turnId/answer` | Có    | Trả lời một câu                              |
 | POST   | `/api/v1/interviews/:id/next-question`        | Có    | Khôi phục câu hỏi tiếp theo                  |
+| GET    | `/api/v1/interviews/:id/report`               | Có    | Xem trạng thái hoặc báo cáo                 |
+| POST   | `/api/v1/interviews/:id/report/retry`         | Có    | Thử chấm lại phiên bị lỗi                   |
 | POST   | `/api/v1/interviews/:id/finish`               | Có    | Kết thúc phiên                               |
 
 `GET /api/v1/users/me/profile` (cần auth) trả hồ sơ; chưa tạo hồ sơ thì trả `404` với mã `NOT_FOUND`.
@@ -66,7 +68,23 @@ Khi còn dưới 60 giây, server lưu câu trả lời rồi kết thúc với 
 
 Server chọn chủ đề theo thứ tự kế hoạch. Khi AI lặp câu chính hoặc câu hỏi sâu, server thử câu mở đầu của các chủ đề chưa dùng, rồi đến bộ câu dự phòng. Hết câu thì kết thúc phiên. Giới hạn là 12 câu chính, 2 câu hỏi sâu trên mỗi câu chính và 6 câu hỏi sâu toàn phiên.
 
-CV (cần auth):
+### Báo cáo luyện tập
+
+Khi phiên chuyển sang `COMPLETING`, server đưa việc chấm vào hàng đợi riêng và trả trạng thái ngay. Khi khởi động và mỗi 60 giây, server quét lại các phiên còn ở trạng thái này. Không cần giữ trang mở.
+
+`GET /api/v1/interviews/:id/report` trả `200` với `data` theo kiểu `ReportState` trong `@mock-interview/contracts`.
+
+| status | Dữ liệu và cách xử lý |
+| --- | --- |
+| `PENDING` | Chờ và gọi lại GET. |
+| `READY` | `report` có `rubricVersion`, `overallScore` (0–10), `coverage`, `confidence` (0–1), `criteria`, `strengths`, `improvements`, `actionPlan` và `summary`. Hiển thị lưu ý chỉ dùng cho luyện tập. |
+| `FAILED` | `failureCode` và `canRetry`. Chỉ hiện nút thử lại khi `canRetry` là `true`. Transcript vẫn xem được qua API chi tiết phiên. |
+
+Rubric v1 dùng trọng số `RUBRIC_V1`. Behavioral bỏ kiến thức chuyên môn, tổng trọng số áp dụng là 65 theo Q8 đang chờ xác nhận. Tiêu chí thiếu dẫn chứng có điểm `null`. Dưới 2 lượt trả lời hoặc độ phủ dưới 50% trả `INSUFFICIENT_EVIDENCE`, không có điểm và không cho thử lại.
+
+`POST /api/v1/interviews/:id/report/retry` không cần body. Chỉ nhận phiên `FAILED` với `REPORT_GENERATION_FAILED`, trả `200` và `data.status = PENDING`. Cả hai API trả `404` khi phiên không tồn tại hoặc thuộc người khác, `409` khi trạng thái không phù hợp.
+
+### CV (cần auth)
 
 - `POST /api/v1/cvs`: `multipart/form-data`, một file ở trường `file`, PDF hoặc DOCX ≤ 5 MB. Trả `201` với `parseStatus: "PROCESSING"`, phân tích chạy nền. Lỗi: `409 PROFILE_REQUIRED`, `422 CV_INVALID_TYPE`, `413` khi file quá lớn, `502` khi không lưu được file.
 - Khi phân tích CV, hệ thống chỉ giữ kỹ năng, kinh nghiệm, dự án và học vấn có `evidence` trích nguyên văn từ CV sau khi chuẩn hóa Unicode và khoảng trắng.
@@ -83,7 +101,6 @@ Chưa làm, theo thiết kế ban đầu:
 
 | Method | Đường dẫn                | Mục đích                            |
 | ------ | ------------------------ | ----------------------------------- |
-| GET    | `/interviews/:id/report` | Báo cáo, hoặc trạng thái đang xử lý |
 | GET    | `/interviews`            | Lịch sử phiên (phân trang)          |
 
 ## WebSocket (dự kiến)
