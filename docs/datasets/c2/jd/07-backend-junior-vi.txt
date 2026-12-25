@@ -1,0 +1,14 @@
+Lập trình viên Backend
+Junior, từ một năm kinh nghiệm
+
+Đội tài chính cần tự động hóa bước kiểm tra dữ liệu thanh toán.
+
+Công việc
+- Phát triển dịch vụ nhập tệp
+- Viết kiểm thử cho các quy tắc đối soát
+
+Kỹ năng bắt buộc
+C#, ASP.NET Core, SQL Server
+
+Ưu tiên
+xUnit

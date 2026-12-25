@@ -1,0 +1,14 @@
+Backend Engineer
+Senior, six or more years of experience
+
+Our logistics team owns a stream of tracking events from regional partners.
+
+Responsibilities
+- Design reliable event consumers
+- Lead incident reviews and mentor engineers
+
+Required skills
+Go, Kafka, PostgreSQL
+
+Nice to have
+Prometheus

@@ -1,0 +1,14 @@
+Backend Developer
+Middle, three to five years of experience
+
+Our platform collects sensor readings for building managers.
+
+Responsibilities
+- Implement batch ingestion endpoints
+- Diagnose slow queries and tune cache expiry
+
+Required skills
+Python, FastAPI, PostgreSQL
+
+Nice to have
+Redis

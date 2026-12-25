@@ -1,0 +1,14 @@
+Frontend Engineer
+Senior, at least seven years of experience
+
+We maintain a shared editor for newsrooms with different publishing workflows.
+
+Responsibilities
+- Own the component library and its release process
+- Coach teams on accessible interaction patterns
+
+Required skills
+React, TypeScript, Storybook
+
+Nice to have
+Vitest

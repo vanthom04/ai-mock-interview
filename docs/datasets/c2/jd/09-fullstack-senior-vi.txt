@@ -1,0 +1,14 @@
+Kỹ sư Fullstack
+Senior, tối thiểu sáu năm kinh nghiệm
+
+Nhóm phát triển hệ thống đặt hẹn cho các cơ sở ở nhiều tỉnh.
+
+Công việc
+- Thiết kế dịch vụ quản lý khung giờ
+- Hướng dẫn nhóm triển khai và phục hồi dữ liệu
+
+Kỹ năng bắt buộc
+Java, React, PostgreSQL
+
+Ưu tiên
+Spring Boot

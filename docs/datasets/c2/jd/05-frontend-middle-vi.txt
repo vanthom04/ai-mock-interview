@@ -1,0 +1,14 @@
+Lập trình viên Frontend
+Middle, từ ba năm phát triển giao diện
+
+Sản phẩm hỗ trợ giáo viên theo dõi tiến độ học tập qua nhiều học kỳ.
+
+Công việc
+- Tối ưu tốc độ hiển thị bảng điểm
+- Xây dựng thành phần giao diện dùng chung
+
+Kỹ năng bắt buộc
+Angular, TypeScript, SCSS
+
+Ưu tiên
+Cypress
