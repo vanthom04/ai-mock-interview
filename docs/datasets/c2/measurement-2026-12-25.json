@@ -1,0 +1,92 @@
+{
+  "date": "2026-12-25",
+  "timeZone": "Asia/Ho_Chi_Minh",
+  "baseCommit": "e77a6c8",
+  "node": "v26.14.0",
+  "firstAttemptTimeouts": [
+    "07-backend-junior-vi",
+    "10-backend-middle-en"
+  ],
+  "scores": [
+    {
+      "id": "01-backend-fresher-vi",
+      "modelId": "gemini-3.6-flash",
+      "promptVersion": "v1",
+      "correct": 4,
+      "total": 4,
+      "mismatches": []
+    },
+    {
+      "id": "02-frontend-junior-en",
+      "modelId": "gemini-3.6-flash",
+      "promptVersion": "v1",
+      "correct": 4,
+      "total": 4,
+      "mismatches": []
+    },
+    {
+      "id": "03-fullstack-middle-vi",
+      "modelId": "gemini-3.6-flash",
+      "promptVersion": "v1",
+      "correct": 4,
+      "total": 4,
+      "mismatches": []
+    },
+    {
+      "id": "04-backend-senior-en",
+      "modelId": "gemini-3.6-flash",
+      "promptVersion": "v1",
+      "correct": 4,
+      "total": 4,
+      "mismatches": []
+    },
+    {
+      "id": "05-frontend-middle-vi",
+      "modelId": "gemini-3.6-flash",
+      "promptVersion": "v1",
+      "correct": 4,
+      "total": 4,
+      "mismatches": []
+    },
+    {
+      "id": "06-fullstack-fresher-en",
+      "modelId": "gemini-3.6-flash",
+      "promptVersion": "v1",
+      "correct": 4,
+      "total": 4,
+      "mismatches": []
+    },
+    {
+      "id": "07-backend-junior-vi",
+      "modelId": "gemini-3.6-flash",
+      "promptVersion": "v1",
+      "correct": 4,
+      "total": 4,
+      "mismatches": []
+    },
+    {
+      "id": "08-frontend-senior-en",
+      "modelId": "gemini-3.6-flash",
+      "promptVersion": "v1",
+      "correct": 4,
+      "total": 4,
+      "mismatches": []
+    },
+    {
+      "id": "09-fullstack-senior-vi",
+      "modelId": "gemini-3.6-flash",
+      "promptVersion": "v1",
+      "correct": 4,
+      "total": 4,
+      "mismatches": []
+    },
+    {
+      "id": "10-backend-middle-en",
+      "modelId": "gemini-3.6-flash",
+      "promptVersion": "v1",
+      "correct": 4,
+      "total": 4,
+      "mismatches": []
+    }
+  ]
+}

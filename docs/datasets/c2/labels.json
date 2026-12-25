@@ -1,0 +1,757 @@
+[
+  {
+    "id": "01-backend-fresher-vi",
+    "cv": "01-backend-fresher-vi.pdf",
+    "role": "BACKEND",
+    "level": "FRESHER",
+    "language": "vi",
+    "profile": {
+      "skills": [
+        {
+          "name": "Java",
+          "evidence": "Java, Spring Boot, PostgreSQL, JUnit"
+        },
+        {
+          "name": "Spring Boot",
+          "evidence": "Java, Spring Boot, PostgreSQL, JUnit"
+        },
+        {
+          "name": "PostgreSQL",
+          "evidence": "Java, Spring Boot, PostgreSQL, JUnit"
+        },
+        {
+          "name": "JUnit",
+          "evidence": "Java, Spring Boot, PostgreSQL, JUnit"
+        }
+      ],
+      "experience": [],
+      "projects": [
+        {
+          "name": "Lịch phòng Mây",
+          "summary": "Tôi dùng giao dịch để giữ chỗ theo khung giờ và viết 18 ca kiểm thử. Khi hai người đặt cùng phòng, chỉ yêu cầu đầu tiên thành công.",
+          "technologies": [
+            "Java",
+            "Spring Boot",
+            "PostgreSQL"
+          ],
+          "evidence": "Lịch phòng Mây"
+        }
+      ],
+      "education": [
+        {
+          "institution": "Đại học Bến Mây",
+          "degree": "Cử nhân Công nghệ thông tin",
+          "period": "2022 - 2026",
+          "evidence": "Đại học Bến Mây, Cử nhân Công nghệ thông tin, 2022 - 2026"
+        }
+      ],
+      "gaps": []
+    },
+    "jd": {
+      "title": "Lập trình viên Backend",
+      "responsibilities": [
+        "Viết API đặt và hủy phòng",
+        "Kiểm thử trường hợp hai yêu cầu trùng giờ"
+      ],
+      "requiredSkills": [
+        "Java",
+        "PostgreSQL",
+        "JUnit"
+      ],
+      "niceToHave": [
+        "Docker"
+      ],
+      "seniorityHints": [
+        "Fresher, chấp nhận ứng viên mới tốt nghiệp"
+      ]
+    }
+  },
+  {
+    "id": "02-frontend-junior-en",
+    "cv": "02-frontend-junior-en.docx",
+    "role": "FRONTEND",
+    "level": "JUNIOR",
+    "language": "en",
+    "profile": {
+      "skills": [
+        {
+          "name": "TypeScript",
+          "evidence": "TypeScript, React, CSS, Playwright"
+        },
+        {
+          "name": "React",
+          "evidence": "TypeScript, React, CSS, Playwright"
+        },
+        {
+          "name": "CSS",
+          "evidence": "TypeScript, React, CSS, Playwright"
+        },
+        {
+          "name": "Playwright",
+          "evidence": "TypeScript, React, CSS, Playwright"
+        }
+      ],
+      "experience": [
+        {
+          "title": "Frontend Developer",
+          "organization": "Orchard Loop Studio",
+          "period": "2025 - 2026",
+          "summary": "I replaced a four-step returns form with a single review screen. In a trial with eight cashiers, the median task time fell from 95 to 62 seconds.",
+          "evidence": "Frontend Developer, Orchard Loop Studio, 2025 - 2026"
+        }
+      ],
+      "projects": [
+        {
+          "name": "Receipt Lens",
+          "summary": "I built a receipt search panel with keyboard navigation and a high contrast print view. Automated checks cover refunds and partial matches.",
+          "technologies": [
+            "React",
+            "TypeScript",
+            "Playwright"
+          ],
+          "evidence": "Receipt Lens"
+        }
+      ],
+      "education": [
+        {
+          "institution": "East Quay College",
+          "degree": "BSc in Software Engineering",
+          "period": "2021 - 2025",
+          "evidence": "East Quay College, BSc in Software Engineering, 2021 - 2025"
+        }
+      ],
+      "gaps": []
+    },
+    "jd": {
+      "title": "Frontend Developer",
+      "responsibilities": [
+        "Build reusable checkout components",
+        "Test keyboard navigation and focus order"
+      ],
+      "requiredSkills": [
+        "React",
+        "TypeScript",
+        "CSS"
+      ],
+      "niceToHave": [
+        "Playwright"
+      ],
+      "seniorityHints": [
+        "Junior, at least one year of experience"
+      ]
+    }
+  },
+  {
+    "id": "03-fullstack-middle-vi",
+    "cv": "03-fullstack-middle-vi.docx",
+    "role": "FULLSTACK",
+    "level": "MIDDLE",
+    "language": "vi",
+    "profile": {
+      "skills": [
+        {
+          "name": "Vue",
+          "evidence": "Vue, Node.js, PostgreSQL, Docker"
+        },
+        {
+          "name": "Node.js",
+          "evidence": "Vue, Node.js, PostgreSQL, Docker"
+        },
+        {
+          "name": "PostgreSQL",
+          "evidence": "Vue, Node.js, PostgreSQL, Docker"
+        },
+        {
+          "name": "Docker",
+          "evidence": "Vue, Node.js, PostgreSQL, Docker"
+        }
+      ],
+      "experience": [
+        {
+          "title": "Kỹ sư Fullstack",
+          "organization": "Kho Đồi Xanh",
+          "period": "2023 - 2026",
+          "summary": "Tôi thiết kế quy trình kiểm kê cho 12 kho. Tôi thêm mã yêu cầu để máy chủ nhận ra những lượt đồng bộ bị gửi lại.",
+          "evidence": "Kỹ sư Fullstack, Kho Đồi Xanh, 2023 - 2026"
+        }
+      ],
+      "projects": [
+        {
+          "name": "Sổ kho ngoại tuyến",
+          "summary": "Tôi xây dựng màn hình lưu phiếu tạm và hàng đợi đồng bộ. Nhân viên có thể đối chiếu số lượng trước khi ghi đè dữ liệu cũ.",
+          "technologies": [
+            "Vue",
+            "Node.js",
+            "PostgreSQL"
+          ],
+          "evidence": "Sổ kho ngoại tuyến"
+        }
+      ],
+      "education": [
+        {
+          "institution": "Học viện Kỹ thuật Đồi Nam",
+          "degree": "Kỹ sư phần mềm",
+          "period": "2018 - 2023",
+          "evidence": "Học viện Kỹ thuật Đồi Nam, Kỹ sư phần mềm, 2018 - 2023"
+        }
+      ],
+      "gaps": []
+    },
+    "jd": {
+      "title": "Kỹ sư Fullstack",
+      "responsibilities": [
+        "Phát triển giao diện kiểm kê",
+        "Thiết kế API đồng bộ và xử lý xung đột"
+      ],
+      "requiredSkills": [
+        "Vue",
+        "Node.js",
+        "PostgreSQL"
+      ],
+      "niceToHave": [
+        "Docker"
+      ],
+      "seniorityHints": [
+        "Middle, từ ba năm kinh nghiệm"
+      ]
+    }
+  },
+  {
+    "id": "04-backend-senior-en",
+    "cv": "04-backend-senior-en.pdf",
+    "role": "BACKEND",
+    "level": "SENIOR",
+    "language": "en",
+    "profile": {
+      "skills": [
+        {
+          "name": "Go",
+          "evidence": "Go, Kafka, PostgreSQL, Prometheus"
+        },
+        {
+          "name": "Kafka",
+          "evidence": "Go, Kafka, PostgreSQL, Prometheus"
+        },
+        {
+          "name": "PostgreSQL",
+          "evidence": "Go, Kafka, PostgreSQL, Prometheus"
+        },
+        {
+          "name": "Prometheus",
+          "evidence": "Go, Kafka, PostgreSQL, Prometheus"
+        }
+      ],
+      "experience": [
+        {
+          "title": "Senior Backend Engineer",
+          "organization": "Tidal Parcel Works",
+          "period": "2022 - 2026",
+          "summary": "I led a team of four through a migration to partitioned queues. We reduced the longest recovery drill from 47 minutes to 12 minutes.",
+          "evidence": "Senior Backend Engineer, Tidal Parcel Works, 2022 - 2026"
+        },
+        {
+          "title": "Backend Engineer",
+          "organization": "Blue Jetty Systems",
+          "period": "2018 - 2022",
+          "summary": "I maintained event consumers and built reconciliation reports for shipment partners.",
+          "evidence": "Backend Engineer, Blue Jetty Systems, 2018 - 2022"
+        }
+      ],
+      "projects": [
+        {
+          "name": "Parcel Replay",
+          "summary": "I designed a replay console that checks event order and skips duplicate scans. I added lag alerts and a dry run mode for operators.",
+          "technologies": [
+            "Go",
+            "Kafka",
+            "Prometheus"
+          ],
+          "evidence": "Parcel Replay"
+        }
+      ],
+      "education": [
+        {
+          "institution": "Stone Harbor Institute",
+          "degree": "BSc in Computer Science",
+          "period": "2014 - 2018",
+          "evidence": "Stone Harbor Institute, BSc in Computer Science, 2014 - 2018"
+        }
+      ],
+      "gaps": []
+    },
+    "jd": {
+      "title": "Backend Engineer",
+      "responsibilities": [
+        "Design reliable event consumers",
+        "Lead incident reviews and mentor engineers"
+      ],
+      "requiredSkills": [
+        "Go",
+        "Kafka",
+        "PostgreSQL"
+      ],
+      "niceToHave": [
+        "Prometheus"
+      ],
+      "seniorityHints": [
+        "Senior, six or more years of experience"
+      ]
+    }
+  },
+  {
+    "id": "05-frontend-middle-vi",
+    "cv": "05-frontend-middle-vi.pdf",
+    "role": "FRONTEND",
+    "level": "MIDDLE",
+    "language": "vi",
+    "profile": {
+      "skills": [
+        {
+          "name": "Angular",
+          "evidence": "Angular, TypeScript, SCSS, Cypress"
+        },
+        {
+          "name": "TypeScript",
+          "evidence": "Angular, TypeScript, SCSS, Cypress"
+        },
+        {
+          "name": "SCSS",
+          "evidence": "Angular, TypeScript, SCSS, Cypress"
+        },
+        {
+          "name": "Cypress",
+          "evidence": "Angular, TypeScript, SCSS, Cypress"
+        }
+      ],
+      "experience": [
+        {
+          "title": "Lập trình viên Frontend",
+          "organization": "Xưởng Học liệu Lam",
+          "period": "2022 - 2026",
+          "summary": "Tôi tách trang thống kê thành các mô đun tải theo nhu cầu. Thời gian hiển thị lần đầu giảm từ 4 giây xuống 2 giây trên máy tính của trường.",
+          "evidence": "Lập trình viên Frontend, Xưởng Học liệu Lam, 2022 - 2026"
+        }
+      ],
+      "projects": [
+        {
+          "name": "Bảng điểm theo lớp",
+          "summary": "Tôi xây bộ lọc theo học kỳ và chế độ bảng thay thế cho biểu đồ. Bộ kiểm thử bao gồm trường hợp học sinh chưa có điểm.",
+          "technologies": [
+            "Angular",
+            "TypeScript",
+            "Cypress"
+          ],
+          "evidence": "Bảng điểm theo lớp"
+        }
+      ],
+      "education": [
+        {
+          "institution": "Đại học Gió Đông",
+          "degree": null,
+          "period": "2018 - 2022",
+          "evidence": "Đại học Gió Đông, 2018 - 2022"
+        }
+      ],
+      "gaps": []
+    },
+    "jd": {
+      "title": "Lập trình viên Frontend",
+      "responsibilities": [
+        "Tối ưu tốc độ hiển thị bảng điểm",
+        "Xây dựng thành phần giao diện dùng chung"
+      ],
+      "requiredSkills": [
+        "Angular",
+        "TypeScript",
+        "SCSS"
+      ],
+      "niceToHave": [
+        "Cypress"
+      ],
+      "seniorityHints": [
+        "Middle, từ ba năm phát triển giao diện"
+      ]
+    }
+  },
+  {
+    "id": "06-fullstack-fresher-en",
+    "cv": "06-fullstack-fresher-en.docx",
+    "role": "FULLSTACK",
+    "level": "FRESHER",
+    "language": "en",
+    "profile": {
+      "skills": [
+        {
+          "name": "Python",
+          "evidence": "Python, Django, JavaScript, SQLite"
+        },
+        {
+          "name": "Django",
+          "evidence": "Python, Django, JavaScript, SQLite"
+        },
+        {
+          "name": "JavaScript",
+          "evidence": "Python, Django, JavaScript, SQLite"
+        },
+        {
+          "name": "SQLite",
+          "evidence": "Python, Django, JavaScript, SQLite"
+        }
+      ],
+      "experience": [],
+      "projects": [
+        {
+          "name": "Shift Garden",
+          "summary": "I wrote the signup form and a server check that prevents overlapping shifts. I imported a semester of sample bookings to test the weekly schedule.",
+          "technologies": [
+            "Django",
+            "JavaScript",
+            "SQLite"
+          ],
+          "evidence": "Shift Garden"
+        }
+      ],
+      "education": [
+        {
+          "institution": "North Fern College",
+          "degree": "BSc in Information Systems",
+          "period": "2022 - 2026",
+          "evidence": "North Fern College, BSc in Information Systems, 2022 - 2026"
+        }
+      ],
+      "gaps": []
+    },
+    "jd": {
+      "title": "Fullstack Developer",
+      "responsibilities": [
+        "Implement signup pages and validation",
+        "Write database queries for volunteer schedules"
+      ],
+      "requiredSkills": [
+        "Python",
+        "Django",
+        "JavaScript"
+      ],
+      "niceToHave": [
+        "PostgreSQL"
+      ],
+      "seniorityHints": [
+        "Fresher, graduates welcome"
+      ]
+    }
+  },
+  {
+    "id": "07-backend-junior-vi",
+    "cv": "07-backend-junior-vi.docx",
+    "role": "BACKEND",
+    "level": "JUNIOR",
+    "language": "vi",
+    "profile": {
+      "skills": [
+        {
+          "name": "C#",
+          "evidence": "C#, ASP.NET Core, SQL Server, xUnit"
+        },
+        {
+          "name": "ASP.NET Core",
+          "evidence": "C#, ASP.NET Core, SQL Server, xUnit"
+        },
+        {
+          "name": "SQL Server",
+          "evidence": "C#, ASP.NET Core, SQL Server, xUnit"
+        },
+        {
+          "name": "xUnit",
+          "evidence": "C#, ASP.NET Core, SQL Server, xUnit"
+        }
+      ],
+      "experience": [
+        {
+          "title": "Lập trình viên Backend",
+          "organization": "Sổ Sách San Hô",
+          "period": "2024 - 2026",
+          "summary": "Tôi viết tác vụ đối chiếu 15.000 giao dịch mỗi đêm. Tôi bổ sung báo cáo các dòng có số tiền chênh lệch để kế toán kiểm tra.",
+          "evidence": "Lập trình viên Backend, Sổ Sách San Hô, 2024 - 2026"
+        }
+      ],
+      "projects": [
+        {
+          "name": "Đối soát cuối ngày",
+          "summary": "Tôi xây API nhận tệp giao dịch và trả danh sách các dòng sai. Tôi dùng dữ liệu giả lập để kiểm thử số tiền âm và mã trùng.",
+          "technologies": [
+            "C#",
+            "ASP.NET Core",
+            "SQL Server"
+          ],
+          "evidence": "Đối soát cuối ngày"
+        }
+      ],
+      "education": [
+        {
+          "institution": "Cao đẳng Bờ Cát",
+          "degree": "Cao đẳng Công nghệ thông tin",
+          "period": null,
+          "evidence": "Cao đẳng Bờ Cát, Cao đẳng Công nghệ thông tin"
+        }
+      ],
+      "gaps": []
+    },
+    "jd": {
+      "title": "Lập trình viên Backend",
+      "responsibilities": [
+        "Phát triển dịch vụ nhập tệp",
+        "Viết kiểm thử cho các quy tắc đối soát"
+      ],
+      "requiredSkills": [
+        "C#",
+        "ASP.NET Core",
+        "SQL Server"
+      ],
+      "niceToHave": [
+        "xUnit"
+      ],
+      "seniorityHints": [
+        "Junior, từ một năm kinh nghiệm"
+      ]
+    }
+  },
+  {
+    "id": "08-frontend-senior-en",
+    "cv": "08-frontend-senior-en.pdf",
+    "role": "FRONTEND",
+    "level": "SENIOR",
+    "language": "en",
+    "profile": {
+      "skills": [
+        {
+          "name": "React",
+          "evidence": "React, TypeScript, Storybook, Vitest"
+        },
+        {
+          "name": "TypeScript",
+          "evidence": "React, TypeScript, Storybook, Vitest"
+        },
+        {
+          "name": "Storybook",
+          "evidence": "React, TypeScript, Storybook, Vitest"
+        },
+        {
+          "name": "Vitest",
+          "evidence": "React, TypeScript, Storybook, Vitest"
+        }
+      ],
+      "experience": [
+        {
+          "title": "Senior Frontend Engineer",
+          "organization": "Lantern Page Lab",
+          "period": "2021 - 2026",
+          "summary": "I led the rollout of a shared component library across five editorial products. I paired with engineers to migrate 34 forms.",
+          "evidence": "Senior Frontend Engineer, Lantern Page Lab, 2021 - 2026"
+        },
+        {
+          "title": "UI Developer",
+          "organization": "Ink Valley Press",
+          "period": "2017 - 2021",
+          "summary": "I built responsive article templates and tested the reading order with screen readers.",
+          "evidence": "UI Developer, Ink Valley Press, 2017 - 2021"
+        }
+      ],
+      "projects": [
+        {
+          "name": "Editor Palette",
+          "summary": "I designed a searchable menu for inserting content blocks. I added interaction tests for keyboard shortcuts and documented focus behavior for each block.",
+          "technologies": [
+            "React",
+            "Storybook",
+            "Vitest"
+          ],
+          "evidence": "Editor Palette"
+        }
+      ],
+      "education": [
+        {
+          "institution": "Maple Tide University",
+          "degree": "BA in Interaction Design",
+          "period": "2013 - 2017",
+          "evidence": "Maple Tide University, BA in Interaction Design, 2013 - 2017"
+        }
+      ],
+      "gaps": []
+    },
+    "jd": {
+      "title": "Frontend Engineer",
+      "responsibilities": [
+        "Own the component library and its release process",
+        "Coach teams on accessible interaction patterns"
+      ],
+      "requiredSkills": [
+        "React",
+        "TypeScript",
+        "Storybook"
+      ],
+      "niceToHave": [
+        "Vitest"
+      ],
+      "seniorityHints": [
+        "Senior, at least seven years of experience"
+      ]
+    }
+  },
+  {
+    "id": "09-fullstack-senior-vi",
+    "cv": "09-fullstack-senior-vi.pdf",
+    "role": "FULLSTACK",
+    "level": "SENIOR",
+    "language": "vi",
+    "profile": {
+      "skills": [
+        {
+          "name": "Java",
+          "evidence": "Java, Spring Boot, React, PostgreSQL"
+        },
+        {
+          "name": "Spring Boot",
+          "evidence": "Java, Spring Boot, React, PostgreSQL"
+        },
+        {
+          "name": "React",
+          "evidence": "Java, Spring Boot, React, PostgreSQL"
+        },
+        {
+          "name": "PostgreSQL",
+          "evidence": "Java, Spring Boot, React, PostgreSQL"
+        }
+      ],
+      "experience": [
+        {
+          "title": "Kỹ sư Fullstack cấp cao",
+          "organization": "Phần mềm Hạ Miên",
+          "period": "2021 - 2026",
+          "summary": "Tôi chia quá trình chuyển dữ liệu thành sáu đợt và bổ sung kiểm tra sau mỗi đợt. Nhóm chuyển thành công lịch hẹn của 24 cơ sở.",
+          "evidence": "Kỹ sư Fullstack cấp cao, Phần mềm Hạ Miên, 2021 - 2026"
+        },
+        {
+          "title": "Kỹ sư phần mềm",
+          "organization": "Hệ thống Đá Trắng",
+          "period": "2017 - 2021",
+          "summary": "Tôi phát triển API đặt lịch và giao diện tiếp nhận tại quầy.",
+          "evidence": "Kỹ sư phần mềm, Hệ thống Đá Trắng, 2017 - 2021"
+        }
+      ],
+      "projects": [
+        {
+          "name": "Lịch khám liên cơ sở",
+          "summary": "Tôi xây màn hình điều phối lịch và cơ chế khóa chỗ khi đổi bác sĩ. Tôi hướng dẫn nhóm diễn tập phục hồi dữ liệu trên bản sao thử nghiệm.",
+          "technologies": [
+            "Spring Boot",
+            "React",
+            "PostgreSQL"
+          ],
+          "evidence": "Lịch khám liên cơ sở"
+        }
+      ],
+      "education": [
+        {
+          "institution": "Đại học Sông Ngọc",
+          "degree": "Kỹ sư Công nghệ phần mềm",
+          "period": "2012 - 2017",
+          "evidence": "Đại học Sông Ngọc, Kỹ sư Công nghệ phần mềm, 2012 - 2017"
+        }
+      ],
+      "gaps": []
+    },
+    "jd": {
+      "title": "Kỹ sư Fullstack",
+      "responsibilities": [
+        "Thiết kế dịch vụ quản lý khung giờ",
+        "Hướng dẫn nhóm triển khai và phục hồi dữ liệu"
+      ],
+      "requiredSkills": [
+        "Java",
+        "React",
+        "PostgreSQL"
+      ],
+      "niceToHave": [
+        "Spring Boot"
+      ],
+      "seniorityHints": [
+        "Senior, tối thiểu sáu năm kinh nghiệm"
+      ]
+    }
+  },
+  {
+    "id": "10-backend-middle-en",
+    "cv": "10-backend-middle-en.docx",
+    "role": "BACKEND",
+    "level": "MIDDLE",
+    "language": "en",
+    "profile": {
+      "skills": [
+        {
+          "name": "Python",
+          "evidence": "Python, FastAPI, Redis, PostgreSQL"
+        },
+        {
+          "name": "FastAPI",
+          "evidence": "Python, FastAPI, Redis, PostgreSQL"
+        },
+        {
+          "name": "Redis",
+          "evidence": "Python, FastAPI, Redis, PostgreSQL"
+        },
+        {
+          "name": "PostgreSQL",
+          "evidence": "Python, FastAPI, Redis, PostgreSQL"
+        }
+      ],
+      "experience": [
+        {
+          "title": "Backend Developer",
+          "organization": "Copper Field Metering",
+          "period": "2022 - 2026",
+          "summary": "I split bulk uploads into batches and added a progress endpoint. Peak memory use fell by 38 percent during the daily import.",
+          "evidence": "Backend Developer, Copper Field Metering, 2022 - 2026"
+        }
+      ],
+      "projects": [
+        {
+          "name": "Meter Window",
+          "summary": "I built an API for hourly readings and cached recent ranges. The service invalidates affected ranges when late readings arrive.",
+          "technologies": [
+            "FastAPI",
+            "Redis",
+            "PostgreSQL"
+          ],
+          "evidence": "Meter Window"
+        }
+      ],
+      "education": [
+        {
+          "institution": "Silver Reed Institute",
+          "degree": "BEng in Computer Engineering",
+          "period": "2018 - 2022",
+          "evidence": "Silver Reed Institute, BEng in Computer Engineering, 2018 - 2022"
+        }
+      ],
+      "gaps": []
+    },
+    "jd": {
+      "title": "Backend Developer",
+      "responsibilities": [
+        "Implement batch ingestion endpoints",
+        "Diagnose slow queries and tune cache expiry"
+      ],
+      "requiredSkills": [
+        "Python",
+        "FastAPI",
+        "PostgreSQL"
+      ],
+      "niceToHave": [
+        "Redis"
+      ],
+      "seniorityHints": [
+        "Middle, three to five years of experience"
+      ]
+    }
+  }
+]

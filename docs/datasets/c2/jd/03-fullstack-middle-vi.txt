@@ -1,0 +1,14 @@
+Kỹ sư Fullstack
+Middle, từ ba năm kinh nghiệm
+
+Nhóm sản phẩm xây phần mềm quản lý hàng hóa cho chuỗi cửa hàng.
+
+Công việc
+- Phát triển giao diện kiểm kê
+- Thiết kế API đồng bộ và xử lý xung đột
+
+Kỹ năng bắt buộc
+Vue, Node.js, PostgreSQL
+
+Ưu tiên
+Docker

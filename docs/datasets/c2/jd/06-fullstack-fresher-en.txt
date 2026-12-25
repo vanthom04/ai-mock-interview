@@ -1,0 +1,14 @@
+Fullstack Developer
+Fresher, graduates welcome
+
+We build tools for volunteer coordinators who organize weekly events.
+
+Responsibilities
+- Implement signup pages and validation
+- Write database queries for volunteer schedules
+
+Required skills
+Python, Django, JavaScript
+
+Nice to have
+PostgreSQL

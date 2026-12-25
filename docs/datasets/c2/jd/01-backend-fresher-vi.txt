@@ -1,0 +1,14 @@
+Lập trình viên Backend
+Fresher, chấp nhận ứng viên mới tốt nghiệp
+
+Xây dựng dịch vụ đặt phòng cho các trung tâm học tập.
+
+Công việc
+- Viết API đặt và hủy phòng
+- Kiểm thử trường hợp hai yêu cầu trùng giờ
+
+Kỹ năng bắt buộc
+Java, PostgreSQL, JUnit
+
+Ưu tiên
+Docker

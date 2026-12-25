@@ -1,0 +1,14 @@
+Frontend Developer
+Junior, at least one year of experience
+
+Our point of sale team needs a developer to improve the returns workflow.
+
+Responsibilities
+- Build reusable checkout components
+- Test keyboard navigation and focus order
+
+Required skills
+React, TypeScript, CSS
+
+Nice to have
+Playwright
