@@ -4,13 +4,15 @@ Mỗi file trong thư mục này ghi lại **một quyết định kỹ thuật 
 
 ## Danh sách
 
-| ADR                                        | Quyết định                                     | Trạng thái                          |
-| ------------------------------------------ | ---------------------------------------------- | ----------------------------------- |
-| [0001](0001-chon-provider-ai.md)           | Chọn nhà cung cấp LLM / STT / TTS              | Proposed (chờ kết quả spike tuần 2) |
-| [0002](0002-neon-postgres-auth-storage.md) | Dùng Neon cho Postgres, Auth và Object Storage | Accepted                            |
-| [0003](0003-khong-dung-redis.md)           | Không dùng Redis, hàng đợi chạy in-process     | Accepted                            |
-| [0004](0004-typebox-thay-zod.md)           | Dùng TypeBox + Ajv, không dùng zod             | Accepted                            |
-| [0005](0005-postgres-js-thay-pg.md)        | Dùng `postgres` (postgres.js) thay `pg`        | Accepted                            |
+| ADR                                        | Quyết định                                     | Trạng thái              |
+| ------------------------------------------ | ---------------------------------------------- | ----------------------- |
+| [0001](0001-chon-provider-ai.md)           | Chọn nhà cung cấp LLM / STT / TTS              | Proposed (chờ số đo C1) |
+| [0002](0002-neon-postgres-auth-storage.md) | Dùng Neon cho Postgres, Auth và Object Storage | Accepted                |
+| [0003](0003-khong-dung-redis.md)           | Không dùng Redis, hàng đợi chạy in-process     | Accepted                |
+| [0004](0004-typebox-thay-zod.md)           | Dùng TypeBox + Ajv, không dùng zod             | Accepted                |
+| [0005](0005-postgres-js-thay-pg.md)        | Dùng `postgres` (postgres.js) thay `pg`        | Accepted                |
+| [0006](0006-voice-qua-rest.md)             | Voice qua REST                                 | Accepted                |
+| [0007](0007-nextjs.md)                     | Next.js App Router                             | Accepted                |
 
 ## Quy ước
 

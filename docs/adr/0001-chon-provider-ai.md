@@ -1,58 +1,23 @@
 # ADR-0001: Chọn nhà cung cấp LLM / STT / TTS
 
-- Trạng thái: **Proposed** (chốt sau spike tuần 2)
-- Ngày: 2026-11-18
+- Trạng thái: **Proposed** (chờ số đo C1)
+- Ngày: 2026-11-18, cập nhật 2026-12-25
 - Người quyết định: Nguyễn Văn Hiền, Chu Văn Thơm
 
 ## Bối cảnh
 
-Hệ thống chạy pipeline STT → LLM → TTS (xem `docs/architecture.md`, mục "Voice loop"). Chuyên đề chủ ý **chưa chốt provider**: mọi lời gọi đi qua các port `LlmPort`, `SttPort`, `TtsPort`, nên đổi provider không làm đổi nghiệp vụ. Ràng buộc: nội dung tiếng Việt (có lẫn thuật ngữ tiếng Anh như "REST", "middleware"), mục tiêu audio phản hồi đầu tiên ≤ 5 giây, chi phí mỗi phiên phải chấp nhận được với ngân sách đồ án.
+Phỏng vấn cần transcript Việt và Anh có thuật ngữ IT để chấm điểm theo dẫn chứng. Mục tiêu phản hồi âm thanh đầu tiên là 5 giây. Chất lượng giọng phụ thuộc máy demo và trình duyệt.
 
 ## Quyết định
 
-**Chưa chốt.** Chạy spike ở tuần 2 trên cùng một bộ dữ liệu rồi điền kết quả vào bảng bên dưới và đổi trạng thái thành Accepted.
-
-Cập nhật 04/12/2026: LLM đang tạm dùng Gemini (mặc định `gemini-3.6-flash`, gói miễn phí) sau `LlmPort`. Mới thử vài mẫu hư cấu, chưa đo theo kế hoạch spike. STT và TTS chưa chọn.
-
-Hướng dự kiến (chưa kiểm chứng chất lượng, chỉ dùng để chọn ứng viên đưa vào spike):
-
-| Vai trò   | Ứng viên                                               | Dùng cho                                      |
-| --------- | ------------------------------------------------------ | --------------------------------------------- |
-| LLM nhanh | Tầng Flash / Haiku của các hãng                        | Sinh câu hỏi, đánh giá nhanh mỗi lượt         |
-| LLM mạnh  | Tầng Pro / Sonnet                                      | Phân tích CV/JD, interview plan, báo cáo cuối |
-| STT       | Deepgram Nova-3 (`vi`), OpenAI                         | Nhận dạng giọng nói Việt / Anh                |
-| TTS       | Google Cloud Chirp 3 HD, ElevenLabs Flash v2.5, OpenAI | Đọc câu hỏi                                   |
-
-Ghi chú đã kiểm tra tài liệu: Nova-3 có hỗ trợ tiếng Việt (`vi`), nhưng bản cập nhật gần đây cho `vi` nói rõ ở chế độ batch, chưa rõ về streaming. Deepgram Flux (có sẵn turn detection) hiện không hỗ trợ tiếng Việt nên không phải ứng viên.
+- LLM hiện dùng Gemini qua `LlmPort`, mặc định `gemini-3.6-flash`. C3 đo chất lượng và chi phí riêng.
+- Thử STT bằng Web Speech API. Ngưỡng đề xuất là WER ≤ 20% cho từng ngôn ngữ. Nếu vượt, nhóm cân nhắc bước sửa text hoặc đổi dịch vụ. Người dùng luôn có thể nhập và sửa câu trả lời.
+- Ưu tiên TTS trình duyệt nếu cả hai máy có giọng `vi-VN` và mỗi ngôn ngữ đạt trung bình ≥ 4/5 từ hai người chấm. Nếu không đạt, mở triển khai B7 để so sánh `gemini-3.8-flash-lite-tts` và `gemini-3.8-flash-tts` theo kế hoạch.
 
 ## Phương án đã cân nhắc
 
-- **Speech-to-speech realtime (một model nghe và nói trực tiếp):** loại vì cần transcript riêng để chấm điểm có dẫn chứng, cần kiểm soát tiếng Việt và chi phí.
-- **Chốt provider ngay từ chuyên đề:** loại vì chưa có số đo, dễ chọn sai.
-
-## Kế hoạch spike (tuần 2)
-
-Chạy trên 10 câu trả lời tiếng Việt thật, trong đó có câu lẫn thuật ngữ tiếng Anh, và 10 câu hỏi mẫu cho TTS.
-
-| Tiêu chí                            | Cách đo                                                                     |
-| ----------------------------------- | --------------------------------------------------------------------------- |
-| Độ chính xác STT                    | WER trên 10 câu trả lời, ghi riêng lỗi ở thuật ngữ tiếng Anh                |
-| Chất lượng giọng TTS                | Nghe thử 3 giọng, cả nhóm chấm 1–5                                          |
-| Độ trễ một lượt hỏi–đáp             | Từ lúc kết thúc câu trả lời đến audio phản hồi đầu tiên (mục tiêu ≤ 5 giây) |
-| Chất lượng sinh câu hỏi và đánh giá | Chấm theo phiếu ở `docs/evaluation/`                                        |
-| Chi phí                             | Ước tính chi phí mỗi phiên 30 phút                                          |
-
-### Kết quả (điền sau spike)
-
-| Vai trò   | Ứng viên | Số đo | Nhận xét |
-| --------- | -------- | ----- | -------- |
-| STT       |          |       |          |
-| TTS       |          |       |          |
-| LLM nhanh |          |       |          |
-| LLM mạnh  |          |       |          |
+Dịch vụ STT ngoài làm tăng chi phí và yêu cầu truyền âm thanh. Mô hình hội thoại trực tiếp phức tạp hơn cho việc sửa và khóa transcript từng lượt. Đo phương án trình duyệt trước khi thêm dịch vụ.
 
 ## Hệ quả
 
-- Provider nằm trong `apps/api/src/ai/adapters/<provider>/`, kèm adapter `fake/` cho test.
-- Sau khi chốt, cập nhật dòng nhà cung cấp AI trong README và đổi trạng thái ADR này.
-- Mỗi lời gọi AI ghi `modelId`, `promptVersion` để truy vết, và chi phí vào `ai_usage_events`.
+Chờ [bảng đo C1](../voice-spike.md) trước khi chốt B7. Nếu cần B7, backend cung cấp `TtsPort` và `GET /interviews/:id/turns/:turnId/speech` có JWT, kiểm tra chủ phiên và ghi usage `TTS`. Web chỉ giữ âm thanh trong bộ nhớ. Luồng chính theo [ADR-0006](0006-voice-qua-rest.md).
