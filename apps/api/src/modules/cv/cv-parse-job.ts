@@ -1,4 +1,8 @@
-import { CANDIDATE_PROFILE_SCHEMA_VERSION, type CvFileType } from "@mock-interview/contracts"
+import {
+  CANDIDATE_PROFILE_SCHEMA_VERSION,
+  type CandidateProfile,
+  type CvFileType
+} from "@mock-interview/contracts"
 
 import type { LlmPort } from "@/ai/ports/llm-port"
 import type { UsageRecorder } from "@/ai/usage-recorder"
@@ -23,6 +27,24 @@ interface CvParseDependencies {
   llm: Pick<LlmPort, "analyzeCv">
 }
 
+// PDF/DOCX có thể tách dòng giữa một đoạn trích hoặc dùng Unicode tổ hợp.
+const normalizeQuote = (text: string) => text.normalize("NFC").replace(/\s+/gu, " ").trim()
+
+export const filterCvEvidence = (profile: CandidateProfile, rawText: string): CandidateProfile => {
+  const source = normalizeQuote(rawText)
+  const supported = ({ evidence }: { evidence: string }) => {
+    const quote = normalizeQuote(evidence)
+    return quote.length > 0 && source.includes(quote)
+  }
+  return {
+    skills: profile.skills.filter(supported),
+    experience: profile.experience.filter(supported),
+    projects: profile.projects.filter(supported),
+    education: profile.education.filter(supported),
+    gaps: profile.gaps
+  }
+}
+
 export const parseCv = async (
   { repository, llm, usageFor }: CvParseDependencies,
   { userId, cvId, buffer, fileType }: CvParseInput
@@ -37,7 +59,7 @@ export const parseCv = async (
     const profile = await llm.analyzeCv(rawText, usageFor(userId, "CV_PROFILE"))
     await repository.markReady(cvId, {
       rawText,
-      profile: profile.data,
+      profile: filterCvEvidence(profile.data, rawText),
       profileSchemaVersion: CANDIDATE_PROFILE_SCHEMA_VERSION,
       profilePromptVersion: profile.promptVersion,
       profileModelId: profile.modelId

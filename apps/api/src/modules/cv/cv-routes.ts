@@ -1,5 +1,12 @@
 import type { FastifyPluginAsyncTypebox } from "@fastify/type-provider-typebox"
-import { CV_MAX_FILE_SIZE_BYTES, CvParamsSchema, CvResponseSchema } from "@mock-interview/contracts"
+import {
+  CV_MAX_FILE_SIZE_BYTES,
+  CvDownloadResponseSchema,
+  CvListQuerySchema,
+  CvListResponseSchema,
+  CvParamsSchema,
+  CvResponseSchema
+} from "@mock-interview/contracts"
 
 import multipart from "@fastify/multipart"
 
@@ -7,7 +14,7 @@ import { db } from "@/db/client"
 import { storage } from "@/lib/storage"
 import { createJobQueue } from "@/jobs/job-queue"
 import { ValidationError } from "@/common/errors"
-import { successBody } from "@/common/response"
+import { cursorPaginated, successBody } from "@/common/response"
 import { createUsageRecorder } from "@/ai/usage-recorder"
 import { createLlm } from "@/ai/create-llm"
 import { createUserProfileRepository } from "@/modules/auth/user-profile-repository"
@@ -69,6 +76,41 @@ export const cvRoutes: FastifyPluginAsyncTypebox = async (app) => {
 
       const cv = await service.upload(request.user.id, file.filename, await file.toBuffer())
       return reply.code(201).send(successBody(request, cv))
+    }
+  )
+
+  app.get(
+    "/cvs",
+    {
+      schema: {
+        tags: ["CVs"],
+        summary: "Danh sách CV mới nhất của người dùng",
+        security,
+        querystring: CvListQuerySchema,
+        response: { 200: CvListResponseSchema }
+      }
+    },
+    async (request, reply) => {
+      const { items, nextCursor } = await service.list(request.user.id, request.query)
+      return cursorPaginated(reply, items, nextCursor)
+    }
+  )
+
+  app.get(
+    "/cvs/:cvId/download",
+    {
+      schema: {
+        tags: ["CVs"],
+        summary: "Tạo URL tải CV có hiệu lực 5 phút",
+        security,
+        params: CvParamsSchema,
+        response: { 200: CvDownloadResponseSchema }
+      }
+    },
+    async (request, reply) => {
+      const download = await service.download(request.user.id, request.params.cvId)
+      reply.header("Cache-Control", "private, no-store")
+      return successBody(request, download)
     }
   )
 

@@ -98,8 +98,58 @@ describe("T17 – phân quyền tài nguyên", () => {
     expect((await app.inject({ url: `/api/v1/cvs/${cv}`, headers })).statusCode).toBe(200)
   })
 
+  it("chỉ ký URL tải CV của chủ sở hữu trong 5 phút", async () => {
+    const app = await getTestApp()
+    const headers = bearer(await signTestToken({ sub: owner }))
+    const res = await app.inject({ url: `/api/v1/cvs/${cv}/download`, headers })
+    expect(res.statusCode).toBe(200)
+    expect(res.headers["cache-control"]).toContain("no-store")
+    const { data } = res.json<{ data: { url: string; expiresIn: number } }>()
+    const url = new URL(data.url)
+    expect(data.expiresIn).toBe(300)
+    expect(url.pathname.endsWith(`/${cv}`)).toBe(true)
+    expect(url.searchParams.get("X-Amz-Expires")).toBe("300")
+    expect(url.searchParams.get("X-Amz-Signature")).toBeTruthy()
+  })
+
+  it("phân trang CV riêng theo micro giây và id kể cả khi đã xóa mốc", async () => {
+    const app = await getTestApp()
+    const headers = bearer(await signTestToken({ sub: owner }))
+    const [first, second, third] = [randomUUID(), randomUUID(), randomUUID()].sort().reverse() as [
+      string,
+      string,
+      string
+    ]
+    await sql`INSERT INTO cv_documents (id,user_id,original_file_name,file_type,file_size_bytes,storage_key,created_at)
+      VALUES (${first},${owner},'1.pdf','PDF',100,${first},'2090-01-01 00:00:00.123456+00'),
+             (${third},${owner},'3.pdf','PDF',100,${third},'2090-01-01 00:00:00.123456+00'),
+             (${second},${owner},'2.pdf','PDF',100,${second},'2090-01-01 00:00:00.123455+00')`
+    const page = async (query: string) => {
+      const res = await app.inject({ url: "/api/v1/cvs" + query, headers })
+      expect(res.statusCode).toBe(200)
+      return res.json<{ data: { id: string }[]; meta: { nextCursor: string | null } }>()
+    }
+    const startPage = await page("?limit=1")
+    expect(startPage.data).toEqual([
+      {
+        id: first,
+        originalFileName: "1.pdf",
+        fileType: "PDF",
+        fileSizeBytes: 100,
+        parseStatus: "PROCESSING",
+        parseErrorCode: null,
+        createdAt: "2090-01-01T00:00:00.123Z"
+      }
+    ])
+    await sql`DELETE FROM cv_documents WHERE id = ${first}`
+    const rest = await page(`?cursor=${startPage.meta.nextCursor}`)
+    expect(rest.data.map((item) => item.id)).toEqual([third, second, cv])
+    expect(rest.meta.nextCursor).toBeNull()
+  })
+
   it.each([
     { method: "GET", path: `/cvs/${cv}` },
+    { method: "GET", path: `/cvs/${cv}/download` },
     { method: "DELETE", path: `/cvs/${cv}` },
     { method: "GET", path: base },
     { method: "POST", path: `${base}/start` },

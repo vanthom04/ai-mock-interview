@@ -25,3 +25,23 @@ export const CvResponseSchema = successEnvelope(CvSchema)
 // GET, DELETE /cvs/:cvId (DELETE trả 204, không có body)
 export const CvParamsSchema = Type.Object({ cvId: Type.String({ format: "uuid" }) })
 export type CvParams = Static<typeof CvParamsSchema>
+
+export const CvListQuerySchema = Type.Object({
+  limit: Type.Optional(Type.Integer({ minimum: 1, maximum: 50, default: 20 })),
+  cursor: Type.Optional(
+    Type.String({
+      pattern: "^[0-9]{16}_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    })
+  )
+})
+export type CvListQuery = Static<typeof CvListQuerySchema>
+export const CvListItemSchema = Type.Omit(CvSchema, ["profile"])
+export type CvListItem = Static<typeof CvListItemSchema>
+export const CvListResponseSchema = successEnvelope(Type.Array(CvListItemSchema))
+
+export const CvDownloadSchema = Type.Object({
+  url: Type.String({ format: "uri" }),
+  expiresIn: Type.Integer({ minimum: 1 })
+})
+export type CvDownload = Static<typeof CvDownloadSchema>
+export const CvDownloadResponseSchema = successEnvelope(CvDownloadSchema)
