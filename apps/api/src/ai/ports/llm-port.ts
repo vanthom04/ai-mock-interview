@@ -27,9 +27,23 @@ export interface LlmResult<T> {
   promptVersion: string
 }
 
+export interface AiAttempt {
+  provider: "gemini" | "fake"
+  modelId: string
+  latencyMs: number
+  outcome: "OK" | "TIMEOUT" | "ERROR" | "INVALID_OUTPUT"
+  inputTokens: number | null
+  outputTokens: number | null
+}
+
+export type UsageListener = (attempt: AiAttempt) => void
+
 /** Adapter thật phải validate output của model theo schema trước khi trả về. */
 export interface LlmPort {
-  analyzeCv: (cvText: string) => Promise<LlmResult<CandidateProfile>>
-  summarizeJd: (jdText: string) => Promise<LlmResult<JdSummary>>
-  interviewerMove: (context: InterviewContext) => Promise<LlmResult<InterviewerMove>>
+  analyzeCv: (cvText: string, onUsage?: UsageListener) => Promise<LlmResult<CandidateProfile>>
+  summarizeJd: (jdText: string, onUsage?: UsageListener) => Promise<LlmResult<JdSummary>>
+  interviewerMove: (
+    context: InterviewContext,
+    onUsage?: UsageListener
+  ) => Promise<LlmResult<InterviewerMove>>
 }

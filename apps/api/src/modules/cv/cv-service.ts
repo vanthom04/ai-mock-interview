@@ -101,7 +101,7 @@ export const createCvService = ({
         throw new BadGatewayError("object storage")
       }
 
-      enqueueParse({ cvId: id, buffer, fileType })
+      enqueueParse({ userId, cvId: id, buffer, fileType })
       return toCv(saved)
     },
 

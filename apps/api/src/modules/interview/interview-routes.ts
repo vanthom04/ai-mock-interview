@@ -9,6 +9,7 @@ import {
 } from "@mock-interview/contracts"
 
 import { db } from "@/db/client"
+import { createUsageRecorder } from "@/ai/usage-recorder"
 import { createLlm } from "@/ai/create-llm"
 import { ValidationError } from "@/common/errors"
 import { successBody } from "@/common/response"
@@ -30,6 +31,7 @@ export const interviewRoutes: FastifyPluginCallbackTypebox = (app, _options, don
   const service = createInterviewService(dependencies)
   const sessions = createInterviewSessionService({
     ...dependencies,
+    usageFor: createUsageRecorder(db, app.log),
     llm: createLlm(),
     logError: (message, details) => {
       app.log.error(details, message)

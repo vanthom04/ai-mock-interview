@@ -1,6 +1,7 @@
 import { CANDIDATE_PROFILE_SCHEMA_VERSION, type CvFileType } from "@mock-interview/contracts"
 
 import type { LlmPort } from "@/ai/ports/llm-port"
+import type { UsageRecorder } from "@/ai/usage-recorder"
 import type { CvRepository } from "./cv-repository"
 
 import { cleanText } from "@/common/clean-text"
@@ -10,6 +11,7 @@ import { extractCvText } from "./extract-text"
 const MIN_CV_TEXT_LENGTH = 50
 
 export interface CvParseInput {
+  userId: string
   cvId: string
   buffer: Buffer
   fileType: CvFileType
@@ -17,12 +19,13 @@ export interface CvParseInput {
 
 interface CvParseDependencies {
   repository: Pick<CvRepository, "markReady" | "markFailed">
+  usageFor: UsageRecorder
   llm: Pick<LlmPort, "analyzeCv">
 }
 
 export const parseCv = async (
-  { repository, llm }: CvParseDependencies,
-  { cvId, buffer, fileType }: CvParseInput
+  { repository, llm, usageFor }: CvParseDependencies,
+  { userId, cvId, buffer, fileType }: CvParseInput
 ): Promise<void> => {
   try {
     const rawText = cleanText(await extractCvText(buffer, fileType))
@@ -31,7 +34,7 @@ export const parseCv = async (
       return
     }
 
-    const profile = await llm.analyzeCv(rawText)
+    const profile = await llm.analyzeCv(rawText, usageFor(userId, "CV_PROFILE"))
     await repository.markReady(cvId, {
       rawText,
       profile: profile.data,

@@ -89,7 +89,23 @@ describe("Gemini LLM", () => {
     const timeout = vi.spyOn(AbortSignal, "timeout")
     try {
       const { llm, fetchFn } = setup(new Response(null, { status }), reply(JSON.stringify(summary)))
-      await expect(llm.summarizeJd("JD")).resolves.toMatchObject({ data: summary })
+      const usage = vi.fn()
+      await expect(llm.summarizeJd("JD", usage)).resolves.toMatchObject({ data: summary })
+      expect(usage).toHaveBeenCalledTimes(2)
+      expect(usage).toHaveBeenNthCalledWith(
+        1,
+        expect.objectContaining({
+          provider: "gemini",
+          modelId: "gemini-test",
+          outcome: "ERROR",
+          inputTokens: null,
+          outputTokens: null
+        })
+      )
+      expect(usage).toHaveBeenNthCalledWith(
+        2,
+        expect.objectContaining({ modelId: "gemini-test-001", outcome: "OK" })
+      )
       expect(timeout).toHaveBeenCalledWith(25_000)
       expect(fetchFn.mock.calls[0]?.[1]?.signal).toBe(fetchFn.mock.calls[1]?.[1]?.signal)
     } finally {
@@ -100,7 +116,10 @@ describe("Gemini LLM", () => {
   it("lỗi mạng rồi sai schema không được thử lần thứ ba", async () => {
     const { llm, fetchFn } = setup()
     fetchFn.mockRejectedValueOnce(new TypeError("network")).mockResolvedValueOnce(reply("{}"))
-    await expect(llm.summarizeJd("JD")).rejects.toMatchObject({ statusCode: 502 })
+    const usage = vi.fn()
+    await expect(llm.summarizeJd("JD", usage)).rejects.toMatchObject({ statusCode: 502 })
+    expect(usage).toHaveBeenNthCalledWith(1, expect.objectContaining({ outcome: "ERROR" }))
+    expect(usage).toHaveBeenNthCalledWith(2, expect.objectContaining({ outcome: "INVALID_OUTPUT" }))
     expect(fetchFn).toHaveBeenCalledTimes(2)
   })
 
@@ -108,9 +127,13 @@ describe("Gemini LLM", () => {
     const { llm, fetchFn } = setup()
     fetchFn.mockRejectedValue(new DOMException("timeout", "TimeoutError"))
 
-    await expect(llm.analyzeCv("CV")).rejects.toMatchObject({
+    const usage = vi.fn()
+    await expect(llm.analyzeCv("CV", usage)).rejects.toMatchObject({
       statusCode: 504,
       code: "AI_PROVIDER_TIMEOUT"
     })
+    expect(usage).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ outcome: "TIMEOUT", inputTokens: null, outputTokens: null })
+    )
   })
 })

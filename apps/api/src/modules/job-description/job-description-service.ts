@@ -5,6 +5,7 @@ import {
 } from "@mock-interview/contracts"
 
 import type { LlmPort } from "@/ai/ports/llm-port"
+import type { UsageRecorder } from "@/ai/usage-recorder"
 import type { UserProfileRepository } from "@/modules/auth/user-profile-repository"
 import type { JobDescriptionRepository } from "./job-description-repository"
 
@@ -14,13 +15,15 @@ import { ProfileRequiredError, ValidationError } from "@/common/errors"
 interface JobDescriptionDependencies {
   repository: JobDescriptionRepository
   profileRepository: Pick<UserProfileRepository, "findByUserId">
+  usageFor: UsageRecorder
   llm: Pick<LlmPort, "summarizeJd">
 }
 
 export const createJobDescriptionService = ({
   repository,
   profileRepository,
-  llm
+  llm,
+  usageFor
 }: JobDescriptionDependencies) => ({
   async create(userId: string, body: CreateJobDescriptionBody): Promise<JobDescription> {
     // Kiểm tra trước khi gọi AI để không tốn phí cho request chắc chắn bị từ chối
@@ -34,7 +37,7 @@ export const createJobDescriptionService = ({
     }
     const title = cleanText(body.title ?? "")
 
-    const summary = await llm.summarizeJd(rawText)
+    const summary = await llm.summarizeJd(rawText, usageFor(userId, "JD_SUMMARY"))
     const saved = await repository.create({
       userId,
       title: title === "" ? null : title,
