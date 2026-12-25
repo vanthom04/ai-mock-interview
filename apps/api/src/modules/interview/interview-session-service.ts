@@ -6,6 +6,7 @@ import type {
 } from "@mock-interview/contracts"
 
 import type { InterviewContext, LlmPort, LlmResult } from "@/ai/ports/llm-port"
+import type { UsageRecorder } from "@/ai/usage-recorder"
 import type { CvRepository } from "@/modules/cv/cv-repository"
 import type { UserProfileRepository } from "@/modules/auth/user-profile-repository"
 import type { JobDescriptionRepository } from "@/modules/job-description/job-description-repository"
@@ -38,6 +39,7 @@ interface SessionDependencies {
   profileRepository: Pick<UserProfileRepository, "findByUserId">
   cvRepository: Pick<CvRepository, "findOwned">
   jobDescriptionRepository: Pick<JobDescriptionRepository, "findOwned">
+  usageFor: UsageRecorder
   llm: Pick<LlmPort, "interviewerMove">
   logError: (message: string, details: object) => void
 }
@@ -103,6 +105,7 @@ export const createInterviewSessionService = ({
   cvRepository,
   jobDescriptionRepository,
   llm,
+  usageFor,
   logError
 }: SessionDependencies) => {
   const load = async (userId: string, sessionId: string): Promise<StoredSession> => {
@@ -130,18 +133,21 @@ export const createInterviewSessionService = ({
   // AI lỗi không được làm hỏng phiên: Orchestrator dùng câu dự phòng
   const propose = async (session: Session, snapshot: ContextSnapshot, turns: Turn[]) => {
     try {
-      return await llm.interviewerMove({
-        role: session.role,
-        level: session.level,
-        interviewType: session.interviewType,
-        language: session.language,
-        candidate: snapshot.candidate,
-        jd: snapshot.jd,
-        askedQuestions: turns.map((turn) => turn.questionText),
-        recentTurns: turns
-          .slice(-RECENT_TURNS)
-          .map((turn) => ({ question: turn.questionText, answer: turn.answerText }))
-      })
+      return await llm.interviewerMove(
+        {
+          role: session.role,
+          level: session.level,
+          interviewType: session.interviewType,
+          language: session.language,
+          candidate: snapshot.candidate,
+          jd: snapshot.jd,
+          askedQuestions: turns.map((turn) => turn.questionText),
+          recentTurns: turns
+            .slice(-RECENT_TURNS)
+            .map((turn) => ({ question: turn.questionText, answer: turn.answerText }))
+        },
+        usageFor(session.userId, "NEXT_QUESTION", session.id)
+      )
     } catch (error) {
       logError("Interviewer AI failed", { sessionId: session.id, err: error })
       return undefined

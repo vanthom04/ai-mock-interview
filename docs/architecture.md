@@ -109,6 +109,14 @@ Các giá trị này gom trong một hằng số `INTERVIEW_LIMITS`.
 
 Điểm tổng là trung bình có trọng số, sau khi chuẩn hóa từng tiêu chí về thang 10. `confidence` giảm khi transcript ngắn, STT kém tin cậy hoặc phiên dừng sớm. Nó chỉ hiển thị như một lưu ý, không dùng để chỉnh điểm. Báo cáo chỉ phục vụ luyện tập, không thay thế quyết định tuyển dụng.
 
+## Thống kê sử dụng AI
+
+Mỗi lần gọi, kể cả lần thử lại, tạo một dòng `ai_usage_events` với người dùng, tác vụ, nhà cung cấp, model, độ trễ tính bằng mili giây và kết quả (`OK`, `INVALID_OUTPUT`, `TIMEOUT` hoặc `ERROR`). Tác vụ `CV_PROFILE` và `JD_SUMMARY` không gắn phiên. Mỗi lần tạo câu hỏi dùng `NEXT_QUESTION` gắn với phiên, gồm cả đánh giá nhanh trong cùng phản hồi.
+
+Với Gemini, số token đầu vào lấy từ `promptTokenCount`. Đầu ra cộng `candidatesTokenCount` và `thoughtsTokenCount` khi có. Thiếu số liệu hoặc chưa xác định đơn giá thì trường tương ứng là `NULL`. Khi đo chi phí và độ trễ thực, loại các dòng `provider = 'fake'`.
+
+API không chờ ghi thống kê. Nếu ghi thất bại, chỉ ghi cảnh báo chung. Không lưu nội dung đầu vào, phản hồi hay thông tin xác thực trong sự kiện. Khi tiến trình dừng đột ngột, sự kiện đang ghi có thể bị mất.
+
 ## Bảo mật và riêng tư
 
 - HTTPS/WSS, kiểm tra quyền sở hữu trên mọi tài nguyên, secrets chỉ nằm ở server.

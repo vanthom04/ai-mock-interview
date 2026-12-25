@@ -1,12 +1,20 @@
-import type { LlmPort, LlmResult } from "@/ai/ports/llm-port"
+import type { LlmPort, LlmResult, UsageListener } from "@/ai/ports/llm-port"
 
-const toFakeResult = <T>(data: T): Promise<LlmResult<T>> => {
+const toFakeResult = <T>(onUsage: UsageListener | undefined, data: T): Promise<LlmResult<T>> => {
+  onUsage?.({
+    provider: "fake",
+    modelId: "fake",
+    inputTokens: null,
+    outputTokens: null,
+    latencyMs: 0,
+    outcome: "OK"
+  })
   return Promise.resolve({ data, modelId: "fake", promptVersion: "fake" })
 }
 
 export const createFakeLlm = (): LlmPort => ({
-  analyzeCv: () =>
-    toFakeResult({
+  analyzeCv: (_cvText, onUsage) =>
+    toFakeResult(onUsage, {
       skills: [{ name: "TypeScript", evidence: "[mẫu] Kỹ năng: TypeScript" }],
       experience: [
         {
@@ -36,8 +44,8 @@ export const createFakeLlm = (): LlmPort => ({
       gaps: ["[mẫu] Chưa nêu kinh nghiệm viết test"]
     }),
 
-  summarizeJd: () =>
-    toFakeResult({
+  summarizeJd: (_jdText, onUsage) =>
+    toFakeResult(onUsage, {
       title: "[mẫu] Backend Developer",
       responsibilities: ["[mẫu] Phát triển REST API"],
       requiredSkills: ["Node.js", "PostgreSQL"],
@@ -45,9 +53,9 @@ export const createFakeLlm = (): LlmPort => ({
       seniorityHints: ["[mẫu] 1–2 năm kinh nghiệm"]
     }),
 
-  interviewerMove: ({ askedQuestions, recentTurns }) => {
+  interviewerMove: ({ askedQuestions, recentTurns }, onUsage) => {
     const answer = recentTurns.at(-1)?.answer
-    return toFakeResult({
+    return toFakeResult(onUsage, {
       quickEvaluation:
         answer === undefined || answer === null
           ? null

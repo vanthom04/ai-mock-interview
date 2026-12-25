@@ -6,6 +6,7 @@ import {
 
 import { db } from "@/db/client"
 import { successBody } from "@/common/response"
+import { createUsageRecorder } from "@/ai/usage-recorder"
 import { createLlm } from "@/ai/create-llm"
 import { createUserProfileRepository } from "@/modules/auth/user-profile-repository"
 
@@ -17,6 +18,7 @@ export const jobDescriptionRoutes: FastifyPluginCallbackTypebox = (app, _options
   const service = createJobDescriptionService({
     repository: createJobDescriptionRepository(db),
     profileRepository: createUserProfileRepository(db),
+    usageFor: createUsageRecorder(db, app.log),
     llm: createLlm()
   })
 

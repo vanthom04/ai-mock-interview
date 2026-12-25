@@ -8,6 +8,7 @@ import { storage } from "@/lib/storage"
 import { createJobQueue } from "@/jobs/job-queue"
 import { ValidationError } from "@/common/errors"
 import { successBody } from "@/common/response"
+import { createUsageRecorder } from "@/ai/usage-recorder"
 import { createLlm } from "@/ai/create-llm"
 import { createUserProfileRepository } from "@/modules/auth/user-profile-repository"
 import { parseCv } from "./cv-parse-job"
@@ -22,6 +23,7 @@ export const cvRoutes: FastifyPluginAsyncTypebox = async (app) => {
 
   const repository = createCvRepository(db)
   const llm = createLlm()
+  const usageFor = createUsageRecorder(db, app.log)
   // Logger đã che dữ liệu của lỗi database
   const enqueue = createJobQueue((error) => {
     app.log.error({ err: error }, "CV job failed")
@@ -32,7 +34,7 @@ export const cvRoutes: FastifyPluginAsyncTypebox = async (app) => {
     profileRepository: createUserProfileRepository(db),
     storage,
     enqueueParse: (input) => {
-      enqueue(() => parseCv({ repository, llm }, input))
+      enqueue(() => parseCv({ repository, llm, usageFor }, input))
     },
     logError: (message, details) => {
       app.log.error(details, message)

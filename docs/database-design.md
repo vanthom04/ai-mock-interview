@@ -235,7 +235,7 @@ Ràng buộc: UNIQUE `(session_id)` WHERE `is_current` (một báo cáo hiện h
 
 ### 5.7. `ai_usage_events`
 
-Phục vụ dashboard chi phí theo `sessionId`, task, provider (chuyên đề mục 6.4). Chỉ ghi, không đọc trong luồng nghiệp vụ; có thể làm muộn (từ tuần 5–6, khi tích hợp provider).
+Mỗi lần gọi AI, kể cả lần thử lại, ghi một sự kiện để đo độ trễ và ước tính chi phí theo phiên, tác vụ và nhà cung cấp. Xem [quy ước ghi usage](architecture.md#thống-kê-sử-dụng-ai).
 
 | Cột                              | Kiểu          | Null     | Ràng buộc / mặc định              | Ghi chú                                            |
 | -------------------------------- | ------------- | -------- | --------------------------------- | -------------------------------------------------- |
@@ -409,7 +409,7 @@ export const interviewSessions = pgTable(
 | #   | Nội dung                                                                           | Gợi ý                                 |
 | --- | ---------------------------------------------------------------------------------- | ------------------------------------- |
 | 1   | Thay `users` bằng `neon_auth` + `user_profiles`; sửa Bảng 4.2 ở báo cáo cuối kỳ    | Chốt (ADR-0002)                       |
-| 2   | Bảng `ai_usage_events` cho dashboard chi phí                                       | Làm nếu còn thời gian, không chặn MVP |
+| 2   | Ghi `ai_usage_events` cho từng lần gọi AI                                         | B2, không gồm dashboard chi phí |
 | 3   | JD chỉ nhận text dán vào (chuyên đề cho phép cả file)                              | Giữ text để kịp 11 tuần               |
 | 4   | Giá trị `interview_level` giữa Fresher và Senior (`JUNIOR`, `MIDDLE`)              | Xác nhận với nhóm                     |
 | 5   | Chỉ một phiên `IN_PROGRESS` mỗi người                                              | Giữ, đơn giản hóa WebSocket           |

@@ -6,7 +6,7 @@ import {
 import { Type, type Static, type TSchema } from "typebox"
 import { Value } from "typebox/value"
 
-import type { LlmPort, LlmResult } from "@/ai/ports/llm-port"
+import type { AiAttempt, LlmPort, LlmResult, UsageListener } from "@/ai/ports/llm-port"
 
 import { AiProviderTimeoutError, BadGatewayError } from "@/common/errors"
 import {
@@ -23,6 +23,25 @@ const JD_TIMEOUT_MS = 25_000
 const INTERVIEW_TIMEOUT_MS = 20_000
 // Lỗi mạng và lỗi đầu ra dùng chung một lần thử lại
 const MAX_ATTEMPTS = 2
+
+const TokenCount = Type.Optional(Type.Integer({ minimum: 0 }))
+const UsageSchema = Type.Object({
+  promptTokenCount: TokenCount,
+  candidatesTokenCount: TokenCount,
+  thoughtsTokenCount: TokenCount
+})
+
+const readTokenCounts = (metadata: unknown) => {
+  const usage = Value.Check(UsageSchema, metadata) ? metadata : {}
+  const { promptTokenCount, candidatesTokenCount, thoughtsTokenCount } = usage
+  return {
+    inputTokens: promptTokenCount ?? null,
+    outputTokens:
+      candidatesTokenCount === undefined && thoughtsTokenCount === undefined
+        ? null
+        : (candidatesTokenCount ?? 0) + (thoughtsTokenCount ?? 0)
+  }
+}
 
 const ResponseSchema = Type.Object({
   candidates: Type.Optional(
@@ -44,7 +63,8 @@ const ResponseSchema = Type.Object({
       })
     )
   ),
-  modelVersion: Type.Optional(Type.String())
+  modelVersion: Type.Optional(Type.String()),
+  usageMetadata: Type.Optional(Type.Unknown())
 })
 
 export interface GeminiOptions {
@@ -91,63 +111,84 @@ export const createGeminiLlm = ({ apiKey, model, fetchFn = fetch }: GeminiOption
       if (canRetry && (response.status === 429 || response.status >= 500)) return undefined
       throw new BadGatewayError(`Gemini HTTP ${response.status}`)
     }
-    if (!Value.Check(ResponseSchema, payload)) return undefined
-    return payload
+    return Value.Check(ResponseSchema, payload) ? payload : null
   }
 
   const generate = async <T extends TSchema>(
     schema: T,
     instruction: string,
     document: string,
-    timeoutMs: number
+    timeoutMs: number,
+    onUsage?: UsageListener
   ): Promise<LlmResult<Static<T>>> => {
     const signal = AbortSignal.timeout(timeoutMs)
     const parts = [{ text: `<document>\n${document}\n</document>` }]
 
     for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt += 1) {
       if (signal.aborted) throw new AiProviderTimeoutError()
-      const response = await call(
-        {
-          systemInstruction: { parts: [{ text: instruction }] },
-          contents: [{ role: "user", parts }],
-          generationConfig: { responseMimeType: "application/json", responseJsonSchema: schema }
-        },
-        signal,
-        attempt < MAX_ATTEMPTS
-      )
-      if (!response) continue
+      let outcome: AiAttempt["outcome"] = "ERROR"
+      let response: Static<typeof ResponseSchema> | null | undefined
+      const startedAt = performance.now()
+      try {
+        response = await call(
+          {
+            systemInstruction: { parts: [{ text: instruction }] },
+            contents: [{ role: "user", parts }],
+            generationConfig: { responseMimeType: "application/json", responseJsonSchema: schema }
+          },
+          signal,
+          attempt < MAX_ATTEMPTS
+        )
+        if (response === undefined) continue
+        outcome = "INVALID_OUTPUT"
+        if (!response) continue
 
-      const candidate = response.candidates?.[0]
-      const text = (candidate?.content?.parts ?? [])
-        .filter((part) => part.thought !== true)
-        .map((part) => part.text ?? "")
-        .join("")
-      const data = candidate?.finishReason === "STOP" ? parseJson(text) : undefined
+        const candidate = response.candidates?.[0]
+        const text = (candidate?.content?.parts ?? [])
+          .filter((part) => part.thought !== true)
+          .map((part) => part.text ?? "")
+          .join("")
+        const data = candidate?.finishReason === "STOP" ? parseJson(text) : undefined
 
-      if (Value.Check(schema, data)) {
-        return { data, modelId: response.modelVersion ?? model, promptVersion: PROMPT_VERSION }
+        if (Value.Check(schema, data)) {
+          outcome = "OK"
+          return { data, modelId: response.modelVersion ?? model, promptVersion: PROMPT_VERSION }
+        }
+
+        const problems = Value.Errors(schema, data)
+          .slice(0, 5)
+          .map((issue) => `${issue.instancePath}: ${issue.message}`)
+          .join("; ")
+        parts[1] = { text: `Kết quả trước không hợp lệ (${problems}). Trả lại JSON đúng schema.` }
+      } catch (error) {
+        if (error instanceof AiProviderTimeoutError) outcome = "TIMEOUT"
+        throw error
+      } finally {
+        onUsage?.({
+          provider: "gemini",
+          modelId: response?.modelVersion ?? model,
+          latencyMs: Math.round(performance.now() - startedAt),
+          outcome,
+          ...readTokenCounts(response?.usageMetadata)
+        })
       }
-
-      const problems = Value.Errors(schema, data)
-        .slice(0, 5)
-        .map((issue) => `${issue.instancePath}: ${issue.message}`)
-        .join("; ")
-      parts[1] = { text: `Kết quả trước không hợp lệ (${problems}). Trả lại JSON đúng schema.` }
     }
 
     throw new BadGatewayError("Gemini returned invalid output")
   }
 
   return {
-    analyzeCv: (cvText) =>
-      generate(CandidateProfileSchema, CV_PROFILE_PROMPT, cvText, CV_TIMEOUT_MS),
-    summarizeJd: (jdText) => generate(JdSummarySchema, JD_SUMMARY_PROMPT, jdText, JD_TIMEOUT_MS),
-    interviewerMove: (context) =>
+    analyzeCv: (cvText, onUsage) =>
+      generate(CandidateProfileSchema, CV_PROFILE_PROMPT, cvText, CV_TIMEOUT_MS, onUsage),
+    summarizeJd: (jdText, onUsage) =>
+      generate(JdSummarySchema, JD_SUMMARY_PROMPT, jdText, JD_TIMEOUT_MS, onUsage),
+    interviewerMove: (context, onUsage) =>
       generate(
         InterviewerMoveSchema,
         INTERVIEW_PROMPT,
         JSON.stringify(context),
-        INTERVIEW_TIMEOUT_MS
+        INTERVIEW_TIMEOUT_MS,
+        onUsage
       )
   }
 }
