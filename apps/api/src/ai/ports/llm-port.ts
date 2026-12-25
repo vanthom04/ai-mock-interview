@@ -1,5 +1,7 @@
 import type {
   CandidateProfile,
+  CriterionKey,
+  ReportDraft,
   InterviewerMove,
   InterviewLevel,
   InterviewPlan,
@@ -29,6 +31,15 @@ export interface InterviewContext extends PlanContext {
   recentTurns: { question: string; answer: string | null }[]
 }
 
+export interface ReportContext extends Pick<
+  PlanContext,
+  "role" | "level" | "language" | "interviewType" | "durationMinutes"
+> {
+  snapshot: Record<string, unknown>
+  transcript: { turnId: string; question: string; answer: string }[]
+  rubric: { key: CriterionKey; weight: number }[]
+}
+
 export interface LlmResult<T> {
   data: T
   // Lưu cùng kết quả để truy vết
@@ -49,6 +60,10 @@ export type UsageListener = (attempt: AiAttempt) => void
 
 /** Adapter thật phải validate output của model theo schema trước khi trả về. */
 export interface LlmPort {
+  evaluateInterview: (
+    context: ReportContext,
+    onUsage?: UsageListener
+  ) => Promise<LlmResult<ReportDraft>>
   analyzeCv: (cvText: string, onUsage?: UsageListener) => Promise<LlmResult<CandidateProfile>>
   summarizeJd: (jdText: string, onUsage?: UsageListener) => Promise<LlmResult<JdSummary>>
   planInterview: (

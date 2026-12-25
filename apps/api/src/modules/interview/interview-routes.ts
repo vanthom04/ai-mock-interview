@@ -4,10 +4,13 @@ import {
   CreateInterviewBodySchema,
   InterviewParamsSchema,
   InterviewResponseSchema,
+  ReportResponseSchema,
   InterviewStateResponseSchema,
   TurnParamsSchema
 } from "@mock-interview/contracts"
 
+import { createReportRepository } from "@/modules/evaluation/report-repository"
+import { createReportService } from "@/modules/evaluation/report-service"
 import { db } from "@/db/client"
 import { createUsageRecorder } from "@/ai/usage-recorder"
 import { createLlm } from "@/ai/create-llm"
@@ -29,10 +32,37 @@ export const interviewRoutes: FastifyPluginCallbackTypebox = (app, _options, don
     jobDescriptionRepository: createJobDescriptionRepository(db)
   }
   const service = createInterviewService(dependencies)
+  const llm = createLlm()
+  const usageFor = createUsageRecorder(db, app.log)
+  const reports = createReportService({
+    repository: createReportRepository(db),
+    llm,
+    usageFor,
+    logError: (message) => {
+      app.log.error(message)
+    }
+  })
+  const recover = async () => {
+    try {
+      await dependencies.repository.closeExpired()
+      await reports.recover()
+    } catch {
+      app.log.error("Không khôi phục được phiên phỏng vấn")
+    }
+  }
+  let timer: NodeJS.Timeout | undefined
+  app.addHook("onListen", async () => {
+    timer = setInterval(() => void recover(), 60_000).unref()
+    await recover()
+  })
+  app.addHook("onClose", async () => {
+    clearInterval(timer)
+  })
   const sessions = createInterviewSessionService({
     ...dependencies,
-    usageFor: createUsageRecorder(db, app.log),
-    llm: createLlm(),
+    llm,
+    usageFor,
+    enqueueReport: reports.enqueue,
     logError: (message, details) => {
       app.log.error(details, message)
     }
@@ -108,5 +138,16 @@ export const interviewRoutes: FastifyPluginCallbackTypebox = (app, _options, don
       successBody(request, await sessions.finish(request.user.id, request.params.id))
   )
 
+  const reportSchema = { params: InterviewParamsSchema, response: { 200: ReportResponseSchema } }
+  app.get(
+    "/interviews/:id/report",
+    { schema: { ...routeSchema("Xem trạng thái và báo cáo luyện tập"), ...reportSchema } },
+    async (request) => successBody(request, await reports.get(request.user.id, request.params.id))
+  )
+  app.post(
+    "/interviews/:id/report/retry",
+    { schema: { ...routeSchema("Thử chấm lại báo cáo bị lỗi"), ...reportSchema } },
+    async (request) => successBody(request, await reports.retry(request.user.id, request.params.id))
+  )
   done()
 }

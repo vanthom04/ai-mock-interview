@@ -20,6 +20,7 @@ const mocks = vi.hoisted(() => ({
   findJd: vi.fn()
 }))
 
+vi.mock("@/jobs/job-queue", () => ({ createJobQueue: () => vi.fn() }))
 vi.mock("@/ai/create-llm", () => ({
   createLlm: () => ({ ...createFakeLlm(), planInterview: mocks.planInterview })
 }))
@@ -108,6 +109,7 @@ describe("phiên phỏng vấn text", () => {
     mocks.findCv.mockResolvedValue({ parseStatus: "READY", profile })
     mocks.find.mockResolvedValue(found())
     mocks.countStartedSince.mockResolvedValue(0)
+    mocks.closeExpired.mockResolvedValue([])
     mocks.start.mockResolvedValue(true)
     mocks.saveAnswer.mockResolvedValue(true)
     mocks.end.mockResolvedValue(true)

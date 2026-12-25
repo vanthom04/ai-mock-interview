@@ -95,7 +95,7 @@ export const createInterviewRepository = (database: typeof db) => {
 
     /** Phiên bỏ dở đã quá giờ không được chặn phiên mới. */
     async closeExpired(userId?: string) {
-      await database.transaction(async (tx) => {
+      return database.transaction(async (tx) => {
         const closed = await tx
           .update(interviewSessions)
           .set({
@@ -111,13 +111,14 @@ export const createInterviewRepository = (database: typeof db) => {
               expired
             )
           )
-          .returning({ id: interviewSessions.id })
+          .returning({ id: interviewSessions.id, version: interviewSessions.version })
         if (closed.length > 0) {
           await interruptPending(
             tx,
             closed.map((row) => row.id)
           )
         }
+        return closed
       })
     },
 

@@ -25,7 +25,7 @@ Backend là một modular monolith: một tiến trình duy nhất, chia module 
                               └────────────────────┘
 ```
 
-Đây là thiết kế đích. Đã làm: các module auth, CV, JD, interview (bản text qua REST) và LLM qua Gemini. Chưa làm: WebSocket, STT/TTS, interview plan, evaluation, reporting. Xem [roadmap](roadmap.md).
+Đây là thiết kế đích. Đã làm: các module auth, CV, JD, interview (bản text qua REST) và LLM qua Gemini, kế hoạch phỏng vấn, chấm điểm và API báo cáo. Chưa làm: WebSocket, STT/TTS. Xem [roadmap](roadmap.md).
 
 ## Xác thực
 
@@ -49,7 +49,9 @@ Neon Auth (Managed Better Auth, đang Beta) lo đăng ký, đăng nhập, mật 
 
 ## Phiên text (hiện tại)
 
-`start` chụp CV/JD vào phiên rồi tạo câu hỏi đầu; `answer` lưu câu trả lời và tăng phiên bản trong giao dịch đầu. API gọi AI ngoài giao dịch. Giao dịch sau chỉ ghi đánh giá và lượt mới nếu phiên vẫn đang chạy ở đúng phiên bản. Khi bị gián đoạn, `next-question` tiếp tục từ câu trả lời đã lưu; `finish` hoặc hết câu, hết giờ đưa phiên vào `COMPLETING`. Model đề xuất câu follow-up và câu mới trong cùng một lần gọi, Orchestrator (`modules/interview/domain/orchestrator.ts`) quyết định. Câu hỏi dùng hạn tổng 20 giây, tóm tắt JD 25 giây và phân tích CV 60 giây. Mỗi tác vụ thử lại tối đa một lần trong cùng hạn khi gặp lỗi schema, mạng, HTTP 429 hoặc 5xx. Nếu AI thất bại khi tạo câu hỏi, hệ thống dùng câu dự phòng.
+`start` chụp CV/JD vào phiên rồi tạo câu hỏi đầu; `answer` lưu câu trả lời và tăng phiên bản trong giao dịch đầu. API gọi AI ngoài giao dịch. Giao dịch sau chỉ ghi đánh giá và lượt mới nếu phiên vẫn đang chạy ở đúng phiên bản. Khi bị gián đoạn, `next-question` tiếp tục từ câu trả lời đã lưu; `finish` hoặc hết câu, hết giờ đưa phiên vào `COMPLETING`. Model đề xuất câu follow-up và câu mới trong cùng một lần gọi, Orchestrator (`modules/interview/domain/orchestrator.ts`) quyết định. Câu hỏi dùng hạn tổng 20 giây, lập kế hoạch và tóm tắt JD 25 giây, chấm báo cáo 50 giây và phân tích CV 60 giây. Mỗi tác vụ thử lại tối đa một lần trong cùng hạn khi gặp lỗi schema, mạng, HTTP 429 hoặc 5xx. Nếu AI thất bại khi tạo câu hỏi, hệ thống dùng câu dự phòng.
+
+Khi phiên chuyển sang `COMPLETING`, hàng đợi báo cáo xử lý snapshot CV/JD và các lượt đã trả lời. Server kiểm tra dẫn chứng và tự tính điểm. Cùng một giao dịch lưu báo cáo và chuyển phiên sang `COMPLETED` nếu trạng thái và phiên bản vẫn khớp. Khi bắt đầu lắng nghe và mỗi 60 giây, API đóng phiên quá hạn và đưa các phiên còn `COMPLETING` vào hàng đợi.
 
 ## Voice loop
 

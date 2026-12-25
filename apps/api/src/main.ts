@@ -2,7 +2,6 @@ import { env } from "@/config/env"
 import { buildApp } from "@/app"
 import { closeDatabase, db } from "@/db/client"
 import { createCvRepository } from "@/modules/cv/cv-repository"
-import { createInterviewRepository } from "@/modules/interview/interview-repository"
 import { serializeError } from "@/common/serialize-error"
 
 const RECOVERY_INTERVAL_MS = 60_000
@@ -49,11 +48,7 @@ const main = async () => {
 
     // Job phân tích CV nằm trong bộ nhớ nên phải dọn CV kẹt khi khởi động và định kỳ
     const cvRepository = createCvRepository(db)
-    const interviews = createInterviewRepository(db)
     const recover = () => {
-      interviews.closeExpired().catch((err: unknown) => {
-        app.log.error({ err }, "Failed to close expired interviews")
-      })
       cvRepository.failStale().catch((err: unknown) => {
         app.log.error({ err }, "Failed to recover stale CVs")
       })

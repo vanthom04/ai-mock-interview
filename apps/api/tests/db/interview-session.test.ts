@@ -9,6 +9,8 @@ import { createInterviewRepository } from "@/modules/interview/interview-reposit
 import { bearer, closeTestApp, getTestApp } from "../helpers/app"
 import { signTestToken } from "../helpers/jwt"
 
+// Giữ phiên ở COMPLETING để kiểm tra riêng giao dịch đóng phiên. B5 chạy hàng đợi thật.
+vi.mock("@/jobs/job-queue", () => ({ createJobQueue: () => vi.fn() }))
 vi.hoisted(() => vi.stubEnv("MAX_SESSIONS_PER_DAY", "1"))
 
 const sql = db.$client
