@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => ({
   markReady: vi.fn(),
   markFailed: vi.fn(),
   upload: vi.fn(),
+  createDownloadUrl: vi.fn(),
   removeObject: vi.fn()
 }))
 
@@ -24,7 +25,11 @@ vi.mock("@/modules/cv/cv-repository", () => ({
   createCvRepository: () => mocks
 }))
 vi.mock("@/lib/storage", () => ({
-  storage: { upload: mocks.upload, remove: mocks.removeObject }
+  storage: {
+    upload: mocks.upload,
+    remove: mocks.removeObject,
+    createDownloadUrl: mocks.createDownloadUrl
+  }
 }))
 
 const userId = "11111111-1111-4111-8111-111111111111"
@@ -89,6 +94,23 @@ describe("/api/v1/cvs", () => {
     })
   }
 
+  it.each(["limit=0", "limit=51", "cursor=abc"])("từ chối phân trang sai %s", async (query) => {
+    expect((await get(`/api/v1/cvs?${query}`)).statusCode).toBe(422)
+  })
+
+  it("không ký URL cho CV không thuộc người dùng", async () => {
+    mocks.findOwned.mockResolvedValue(null)
+    expect((await get(`/api/v1/cvs/${cvId}/download`)).statusCode).toBe(404)
+    expect(mocks.createDownloadUrl).not.toHaveBeenCalled()
+  })
+
+  it("ẩn lỗi nội bộ khi không ký được URL", async () => {
+    mocks.createDownloadUrl.mockRejectedValue(new Error("secret-key"))
+    const res = await get(`/api/v1/cvs/${cvId}/download`)
+    expect(res.statusCode).toBe(502)
+    expect(res.body).not.toContain("secret-key")
+  })
+
   describe("POST", () => {
     it("trả 201 PROCESSING, lưu file rồi phân tích nền", async () => {
       const res = await upload("CV của tôi.pdf", buildPdf(longText))
@@ -115,6 +137,13 @@ describe("/api/v1/cvs", () => {
           created.id,
           expect.objectContaining({
             rawText: expect.stringContaining("Backend developer"),
+            profile: {
+              skills: [],
+              projects: [],
+              experience: [],
+              education: [],
+              gaps: expect.any(Array)
+            },
             profileModelId: "fake",
             profileSchemaVersion: 1
           })

@@ -34,6 +34,8 @@ Mọi route yêu cầu header `Authorization: Bearer <JWT>`, trừ `healthz`. JW
 | GET    | `/api/v1/users/me/profile`                    | Có    | Hồ sơ người dùng                             |
 | PUT    | `/api/v1/users/me/profile`                    | Có    | Tạo hoặc cập nhật hồ sơ                      |
 | POST   | `/api/v1/cvs`                                 | Có    | Upload CV                                    |
+| GET    | `/api/v1/cvs`                                 | Có    | Danh sách CV theo trang                      |
+| GET    | `/api/v1/cvs/:cvId/download`                  | Có    | URL tải CV có hiệu lực 5 phút                |
 | GET    | `/api/v1/cvs/:cvId`                           | Có    | Trạng thái và hồ sơ CV                       |
 | DELETE | `/api/v1/cvs/:cvId`                           | Có    | Xóa CV                                       |
 | POST   | `/api/v1/job-descriptions`                    | Có    | Tạo JD kèm tóm tắt                           |
@@ -65,6 +67,9 @@ Khi còn dưới 60 giây, server lưu câu trả lời rồi kết thúc với 
 CV (cần auth):
 
 - `POST /api/v1/cvs`: `multipart/form-data`, một file ở trường `file`, PDF hoặc DOCX ≤ 5 MB. Trả `201` với `parseStatus: "PROCESSING"`, phân tích chạy nền. Lỗi: `409 PROFILE_REQUIRED`, `422 CV_INVALID_TYPE`, `413` khi file quá lớn, `502` khi không lưu được file.
+- Khi phân tích CV, hệ thống chỉ giữ kỹ năng, kinh nghiệm, dự án và học vấn có `evidence` trích nguyên văn từ CV sau khi chuẩn hóa Unicode và khoảng trắng.
+- `GET /api/v1/cvs?limit=20&cursor=…` trả mảng `data` gồm thông tin file và trạng thái của người dùng, mới nhất trước (theo `createdAt`, rồi `id` giảm dần). Không trả văn bản gốc, hồ sơ hay khóa lưu trữ. Bỏ `cursor` ở trang đầu, dùng `meta.nextCursor` cho trang tiếp theo đến khi nhận `null`. Mặc định 20 mục, cho phép 1–50.
+- `GET /api/v1/cvs/:cvId/download` trả `data.url` và `data.expiresIn` bằng 300 giây. Giữ kín URL vì ai có liên kết đều có thể tải trong thời hạn này. Trả `404` nếu CV không tồn tại hoặc thuộc người khác, `502` nếu ký URL thất bại.
 - `GET /api/v1/cvs/:cvId`: trạng thái và `profile`. `parseErrorCode` là `UNSUPPORTED_SCAN` hoặc `CV_PARSE_FAILED`.
 - `DELETE /api/v1/cvs/:cvId`: `204`. `409 CONFLICT` nếu CV còn gắn với phiên `DRAFT`, `READY` hoặc `IN_PROGRESS`. Có thể xóa khi phiên đã sang `COMPLETING`.
 

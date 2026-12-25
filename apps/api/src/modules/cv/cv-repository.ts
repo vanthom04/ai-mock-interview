@@ -1,6 +1,6 @@
 import type { db } from "@/db/client"
 
-import { and, eq, inArray, lt, notExists, sql } from "drizzle-orm"
+import { and, desc, eq, inArray, lt, notExists, sql } from "drizzle-orm"
 
 import { cvDocuments, interviewSessions } from "@/db/schema"
 
@@ -23,6 +23,37 @@ export const createCvRepository = (database: typeof db) => {
         .from(cvDocuments)
         .where(and(eq(cvDocuments.id, cvId), eq(cvDocuments.userId, userId)))
       return cv
+    },
+
+    listOwned(userId: string, limit: number, cursor?: string) {
+      const {
+        id,
+        createdAt,
+        originalFileName,
+        fileType,
+        fileSizeBytes,
+        parseStatus,
+        parseErrorCode
+      } = cvDocuments
+      // Giữ độ chính xác micro giây của PostgreSQL, kể cả khi CV cuối trang đã bị xóa.
+      const before = cursor
+        ? sql`(${createdAt}, ${id}) < (timestamptz 'epoch' + ${cursor.slice(0, 16)}::bigint * interval '1 microsecond', ${cursor.slice(17)}::uuid)`
+        : undefined
+      return database
+        .select({
+          id,
+          originalFileName,
+          fileType,
+          fileSizeBytes,
+          parseStatus,
+          parseErrorCode,
+          createdAt,
+          cursor: sql<string>`(extract(epoch from ${createdAt}) * 1000000)::bigint::text || '_' || ${id}::text`
+        })
+        .from(cvDocuments)
+        .where(and(eq(cvDocuments.userId, userId), before))
+        .orderBy(desc(createdAt), desc(id))
+        .limit(limit + 1)
     },
 
     async create(values: typeof cvDocuments.$inferInsert) {

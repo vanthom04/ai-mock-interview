@@ -32,9 +32,9 @@ export const storage = {
   },
 
   /** Tạo URL download có thời hạn để client truy cập file từ S3. */
-  createDownloadUrl(key: string): Promise<string> {
+  createDownloadUrl(key: string, expiresIn: number): Promise<string> {
     return getSignedUrl(s3, new GetObjectCommand({ Bucket, Key: key }), {
-      expiresIn: env.STORAGE_URL_EXPIRES_SECONDS
+      expiresIn
     })
   },
 

@@ -1,4 +1,4 @@
-import type { Cv, CvFileType } from "@mock-interview/contracts"
+import type { Cv, CvDownload, CvFileType, CvListItem, CvListQuery } from "@mock-interview/contracts"
 
 import type { UserProfileRepository } from "@/modules/auth/user-profile-repository"
 import type { CvRepository } from "./cv-repository"
@@ -20,6 +20,7 @@ const CONTENT_TYPES: Record<CvFileType, string> = {
   PDF: "application/pdf",
   DOCX: "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 }
+const DOWNLOAD_TTL_SECONDS = 300
 const MAX_FILE_NAME_LENGTH = 255
 
 type CvRow = NonNullable<Awaited<ReturnType<CvRepository["findOwned"]>>>
@@ -45,6 +46,7 @@ interface CvDependencies {
   repository: CvRepository
   profileRepository: Pick<UserProfileRepository, "findByUserId">
   storage: {
+    createDownloadUrl: (key: string, expiresIn: number) => Promise<string>
     upload: (key: string, body: Buffer, contentType: string) => Promise<void>
     remove: (key: string) => Promise<void>
   }
@@ -103,6 +105,31 @@ export const createCvService = ({
 
       enqueueParse({ userId, cvId: id, buffer, fileType })
       return toCv(saved)
+    },
+
+    async list(userId: string, { cursor, limit = 20 }: CvListQuery) {
+      await requireProfile(userId)
+      const rows = await repository.listOwned(userId, limit, cursor)
+      const nextCursor = rows.length > limit ? (rows[limit - 1]?.cursor ?? null) : null
+      const items: CvListItem[] = rows
+        .slice(0, limit)
+        .map(({ cursor: _cursor, createdAt, ...item }) => ({
+          ...item,
+          createdAt: createdAt.toISOString()
+        }))
+      return { items, nextCursor }
+    },
+
+    async download(userId: string, cvId: string): Promise<CvDownload> {
+      await requireProfile(userId)
+      const cv = await repository.findOwned(cvId, userId)
+      if (!cv) throw new NotFoundError("CV")
+      try {
+        const url = await storage.createDownloadUrl(cv.storageKey, DOWNLOAD_TTL_SECONDS)
+        return { url, expiresIn: DOWNLOAD_TTL_SECONDS }
+      } catch {
+        throw new BadGatewayError("object storage")
+      }
     },
 
     async get(userId: string, cvId: string): Promise<Cv> {
