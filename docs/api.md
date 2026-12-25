@@ -57,12 +57,14 @@ Mọi route yêu cầu header `Authorization: Bearer <JWT>`, trừ `healthz`. JW
 Các API phiên phỏng vấn yêu cầu đăng nhập và trả về `InterviewState` gồm trạng thái phiên và danh sách lượt.
 
 - `GET /api/v1/interviews/:id` trả trạng thái mới nhất, gồm `endsAt` khi phiên đã bắt đầu.
-- `POST /api/v1/interviews/:id/start` chụp CV/JD và tạo câu hỏi đầu. Gọi lại khi đang chạy trả trạng thái hiện tại. Mỗi người chỉ có một phiên đang chạy (`409 CONFLICT`). Hạn mức `MAX_SESSIONS_PER_DAY` mặc định 3 phiên/ngày theo giờ Việt Nam (`429`).
+- `POST /api/v1/interviews/:id/start` lưu hồ sơ CV, tóm tắt JD và kế hoạch 4–12 chủ đề. Câu đầu lấy từ kế hoạch. Nếu AI lỗi hoặc kế hoạch không hợp lệ, server dùng mẫu theo loại phỏng vấn và ngôn ngữ. Gọi lại khi đang chạy trả trạng thái hiện tại. Mỗi người chỉ có một phiên đang chạy (`409 CONFLICT`). Hạn mức `MAX_SESSIONS_PER_DAY` mặc định 3 phiên/ngày theo giờ Việt Nam (`429`).
 - `POST /api/v1/interviews/:id/turns/:turnId/answer` nhận `answerText` (1–5000 ký tự). Server lưu trước khi gọi AI. Gửi lại cùng nội dung sau khi làm sạch trả trạng thái hiện tại, đổi nội dung trả `409 SESSION_INVALID_STATE`.
 - `POST /api/v1/interviews/:id/next-question` từ chối body (`422`). Khi phiên đang chạy đã lưu câu trả lời cuối và thiếu lượt chờ, API tạo tiếp câu hỏi. Nếu đã có lượt chờ thì trả trạng thái hiện tại.
 - `POST /api/v1/interviews/:id/finish` kết thúc phiên với `USER_STOPPED`. Gọi lại sau khi kết thúc trả trạng thái hiện tại.
 
 Khi còn dưới 60 giây, server lưu câu trả lời rồi kết thúc với `TIME_LIMIT`. Server nhận câu đang dở đến 30 giây sau `endsAt`. Quá thời gian này, câu trả lời mới bị từ chối (`409`), phiên được đóng khi truy cập hoặc khi bộ quét chạy mỗi 60 giây.
+
+Server chọn chủ đề theo thứ tự kế hoạch. Khi AI lặp câu chính hoặc câu hỏi sâu, server thử câu mở đầu của các chủ đề chưa dùng, rồi đến bộ câu dự phòng. Hết câu thì kết thúc phiên. Giới hạn là 12 câu chính, 2 câu hỏi sâu trên mỗi câu chính và 6 câu hỏi sâu toàn phiên.
 
 CV (cần auth):
 

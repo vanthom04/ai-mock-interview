@@ -1,3 +1,4 @@
+import type { InterviewPlan } from "@mock-interview/contracts"
 import type { db } from "@/db/client"
 
 import { and, asc, count, eq, gte, inArray, sql } from "drizzle-orm"
@@ -128,7 +129,12 @@ export const createInterviewRepository = (database: typeof db) => {
       return row?.total ?? 0
     },
 
-    start(session: SessionVersion, snapshot: Record<string, unknown>, turn: NewTurn) {
+    start(
+      session: SessionVersion,
+      snapshot: Record<string, unknown>,
+      interviewPlan: InterviewPlan,
+      turn: NewTurn
+    ) {
       return database.transaction(async (tx) => {
         const [started] = await tx
           .update(interviewSessions)
@@ -136,7 +142,8 @@ export const createInterviewRepository = (database: typeof db) => {
             status: "IN_PROGRESS",
             version: session.version + 1,
             startedAt: sql`now()`,
-            contextSnapshot: snapshot
+            contextSnapshot: snapshot,
+            interviewPlan
           })
           .where(
             and(

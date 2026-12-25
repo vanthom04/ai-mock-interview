@@ -1,6 +1,7 @@
 import {
   CandidateProfileSchema,
   InterviewerMoveSchema,
+  InterviewPlanSchema,
   JdSummarySchema
 } from "@mock-interview/contracts"
 import { Type, type Static, type TSchema } from "typebox"
@@ -13,7 +14,11 @@ import {
   CV_PROFILE_PROMPT,
   INTERVIEW_PROMPT,
   JD_SUMMARY_PROMPT,
-  PROMPT_VERSION
+  CV_PROMPT_VERSION,
+  JD_PROMPT_VERSION,
+  PLAN_PROMPT_VERSION,
+  MOVE_PROMPT_VERSION,
+  PLAN_PROMPT
 } from "@/ai/prompts/v1"
 
 const BASE_URL = "https://generativelanguage.googleapis.com/v1beta/models"
@@ -117,12 +122,17 @@ export const createGeminiLlm = ({ apiKey, model, fetchFn = fetch }: GeminiOption
   const generate = async <T extends TSchema>(
     schema: T,
     instruction: string,
+    promptVersion: string,
     document: string,
     timeoutMs: number,
     onUsage?: UsageListener
   ): Promise<LlmResult<Static<T>>> => {
     const signal = AbortSignal.timeout(timeoutMs)
-    const parts = [{ text: `<document>\n${document}\n</document>` }]
+    const parts = [
+      {
+        text: `<document>\n${document.replace(/<(?=\/?document\b)/gi, "&lt;")}\n</document>`
+      }
+    ]
 
     for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt += 1) {
       if (signal.aborted) throw new AiProviderTimeoutError()
@@ -152,7 +162,7 @@ export const createGeminiLlm = ({ apiKey, model, fetchFn = fetch }: GeminiOption
 
         if (Value.Check(schema, data)) {
           outcome = "OK"
-          return { data, modelId: response.modelVersion ?? model, promptVersion: PROMPT_VERSION }
+          return { data, modelId: response.modelVersion ?? model, promptVersion }
         }
 
         const problems = Value.Errors(schema, data)
@@ -179,13 +189,37 @@ export const createGeminiLlm = ({ apiKey, model, fetchFn = fetch }: GeminiOption
 
   return {
     analyzeCv: (cvText, onUsage) =>
-      generate(CandidateProfileSchema, CV_PROFILE_PROMPT, cvText, CV_TIMEOUT_MS, onUsage),
+      generate(
+        CandidateProfileSchema,
+        CV_PROFILE_PROMPT,
+        CV_PROMPT_VERSION,
+        cvText,
+        CV_TIMEOUT_MS,
+        onUsage
+      ),
     summarizeJd: (jdText, onUsage) =>
-      generate(JdSummarySchema, JD_SUMMARY_PROMPT, jdText, JD_TIMEOUT_MS, onUsage),
+      generate(
+        JdSummarySchema,
+        JD_SUMMARY_PROMPT,
+        JD_PROMPT_VERSION,
+        jdText,
+        JD_TIMEOUT_MS,
+        onUsage
+      ),
+    planInterview: (context, onUsage) =>
+      generate(
+        InterviewPlanSchema,
+        PLAN_PROMPT,
+        PLAN_PROMPT_VERSION,
+        JSON.stringify(context),
+        25_000,
+        onUsage
+      ),
     interviewerMove: (context, onUsage) =>
       generate(
         InterviewerMoveSchema,
         INTERVIEW_PROMPT,
+        MOVE_PROMPT_VERSION,
         JSON.stringify(context),
         INTERVIEW_TIMEOUT_MS,
         onUsage

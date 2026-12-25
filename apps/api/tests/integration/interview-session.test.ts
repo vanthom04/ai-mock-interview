@@ -1,10 +1,12 @@
 import type { FastifyInstance } from "fastify"
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 
+import { createFakeLlm } from "@/ai/adapters/fake/fake-llm"
 import { bearer, closeTestApp, getTestApp } from "../helpers/app.js"
 import { signTestToken } from "../helpers/jwt.js"
 
 const mocks = vi.hoisted(() => ({
+  planInterview: vi.fn(),
   find: vi.fn(),
   closeExpired: vi.fn(),
   hasActive: vi.fn(),
@@ -16,6 +18,10 @@ const mocks = vi.hoisted(() => ({
   findProfile: vi.fn(),
   findCv: vi.fn(),
   findJd: vi.fn()
+}))
+
+vi.mock("@/ai/create-llm", () => ({
+  createLlm: () => ({ ...createFakeLlm(), planInterview: mocks.planInterview })
 }))
 
 vi.mock("@/modules/interview/interview-repository", () => ({
@@ -73,6 +79,7 @@ const turn = {
   mainQuestionNo: 1,
   kind: "MAIN",
   questionText: "Câu 1?",
+  questionMeta: {},
   status: "AWAITING_ANSWER",
   answerText: null,
   askedAt: new Date(),
@@ -96,6 +103,7 @@ describe("phiên phỏng vấn text", () => {
 
   beforeEach(() => {
     vi.resetAllMocks()
+    mocks.planInterview.mockImplementation(createFakeLlm().planInterview)
     mocks.findProfile.mockResolvedValue({ userId })
     mocks.findCv.mockResolvedValue({ parseStatus: "READY", profile })
     mocks.find.mockResolvedValue(found())
@@ -144,6 +152,20 @@ describe("phiên phỏng vấn text", () => {
       mocks.find.mockResolvedValueOnce(ready())
     })
 
+    it("dùng kế hoạch mẫu khi AI hết thời gian", async () => {
+      mocks.planInterview.mockRejectedValueOnce(new Error("timeout"))
+      expect((await call("POST", `${base}/start`)).statusCode).toBe(200)
+      expect(mocks.planInterview).toHaveBeenCalledOnce()
+      expect(mocks.start).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.anything(),
+        expect.objectContaining({ schemaVersion: 1 }),
+        expect.objectContaining({
+          questionMeta: expect.objectContaining({ source: "fallback", topicId: "intro" })
+        })
+      )
+    })
+
     it("chụp ngữ cảnh, tạo câu hỏi đầu và chuyển IN_PROGRESS", async () => {
       const res = await call("POST", `${base}/start`)
 
@@ -153,11 +175,12 @@ describe("phiên phỏng vấn text", () => {
       expect(mocks.start).toHaveBeenCalledWith(
         expect.objectContaining({ id: sessionId, version: 3 }),
         { candidate: profile, jd: null },
+        expect.objectContaining({ schemaVersion: 1, topics: expect.any(Array) }),
         expect.objectContaining({
           sequenceNo: 1,
           mainQuestionNo: 1,
           kind: "MAIN",
-          questionText: expect.stringContaining("[mẫu]"),
+          questionText: expect.stringContaining("vai trò"),
           questionMeta: expect.objectContaining({ source: "ai", modelId: "fake" })
         })
       )
