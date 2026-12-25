@@ -68,7 +68,7 @@ it("ghi từng lần gọi Gemini, kể cả khi đầu ra sai và phải thử 
   })
 })
 
-it("chỉ gắn phiên cho câu hỏi, không lưu CV, JD hoặc nội dung trả lời", async () => {
+it("gắn phiên cho kế hoạch và câu hỏi, không lưu CV, JD hoặc nội dung trả lời", async () => {
   await sql`INSERT INTO cv_documents(id,user_id,original_file_name,file_type,file_size_bytes,storage_key)
   VALUES(${cvId},${userId},'a.docx','DOCX',100,${cvId})`
   await parseCv(
@@ -103,13 +103,13 @@ it("chỉ gắn phiên cho câu hỏi, không lưu CV, JD hoặc nội dung tr�
     const rows = (await events()).filter((row) => row.provider === "fake")
     expect(rows.map((row) => row.task).sort()).toEqual([
       "CV_PROFILE",
+      "INTERVIEW_PLAN",
       "JD_SUMMARY",
-      "NEXT_QUESTION",
       "NEXT_QUESTION"
     ])
     for (const row of rows) {
       expect(row).toMatchObject({
-        sessionId: row.task === "NEXT_QUESTION" ? sessionId : null,
+        sessionId: row.task === "NEXT_QUESTION" || row.task === "INTERVIEW_PLAN" ? sessionId : null,
         outcome: "OK",
         modelId: "fake",
         inputTokens: null,

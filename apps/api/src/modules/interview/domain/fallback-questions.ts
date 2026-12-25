@@ -1,21 +1,29 @@
-import type { Language } from "@mock-interview/contracts"
+import type { InterviewTopic, Language } from "@mock-interview/contracts"
 
-// shortcut: bộ câu chung dùng khi AI lỗi, lặp lại sau 6 câu; thay bằng câu theo interview plan khi có plan
-export const FALLBACK_QUESTIONS: Record<Language, readonly [string, ...string[]]> = {
+const FALLBACK_QUESTIONS: Record<Language, readonly [string, ...string[]]> = {
   vi: [
     "Bạn hãy giới thiệu một dự án gần đây và vai trò của bạn trong đó?",
-    "Khó khăn kỹ thuật lớn nhất bạn từng gặp là gì và bạn giải quyết thế nào?",
-    "Bạn thường kiểm thử mã của mình như thế nào?",
-    "Khi bất đồng ý kiến kỹ thuật với đồng đội, bạn xử lý ra sao?",
-    "Bạn đã từng cải thiện hiệu năng của một hệ thống như thế nào?",
+    "Bạn đã vượt qua trở ngại lớn nhất trong dự án như thế nào?",
+    "Bạn kiểm tra chất lượng công việc của mình bằng cách nào?",
+    "Bạn dựa vào đâu để ưu tiên các yêu cầu mâu thuẫn?",
+    "Bạn đã giảm rủi ro cho dự án bằng cách nào?",
     "Gần đây bạn tự học điều gì mới và áp dụng ra sao?"
   ],
   en: [
     "Can you describe a recent project and your role in it?",
-    "What was the hardest technical problem you faced and how did you solve it?",
-    "How do you usually test your code?",
-    "How do you handle a technical disagreement with a teammate?",
-    "Can you tell me about a time you improved the performance of a system?",
+    "How did you overcome the biggest obstacle in the project?",
+    "How do you check the quality of your work?",
+    "How do you prioritize conflicting requirements?",
+    "How did you reduce risk in the project?",
     "What have you learned on your own recently and how did you apply it?"
   ]
 }
+
+export const reserveTopics = (language: Language): InterviewTopic[] =>
+  FALLBACK_QUESTIONS[language].map((openingQuestion, index) => ({
+    id: `reserve-${index + 1}`,
+    phase: "DEEP_DIVE",
+    title: language === "vi" ? "Kinh nghiệm dự án" : "Project experience",
+    objective: language === "vi" ? "Làm rõ kinh nghiệm thực tế" : "Explore practical experience",
+    openingQuestion
+  }))

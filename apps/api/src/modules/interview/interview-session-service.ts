@@ -1,5 +1,5 @@
 import type {
-  InterviewerMove,
+  InterviewPlan,
   InterviewState,
   InterviewTurn,
   SessionDurationMinutes
@@ -25,7 +25,13 @@ import {
 } from "@/common/errors"
 import { env } from "@/config/env"
 import { ANSWER_GRACE_SECONDS, MIN_QUESTION_SECONDS } from "./domain/interview-limits"
-import { decideNextTurn, sessionDeadline, startOfLocalDay } from "./domain/orchestrator"
+import { samplePlan, isValidPlan } from "./domain/interview-plan"
+import {
+  selectTopics,
+  decideNextTurn,
+  sessionDeadline,
+  startOfLocalDay
+} from "./domain/orchestrator"
 
 const RECENT_TURNS = 4
 const UNIQUE_VIOLATION = "23505"
@@ -40,7 +46,7 @@ interface SessionDependencies {
   cvRepository: Pick<CvRepository, "findOwned">
   jobDescriptionRepository: Pick<JobDescriptionRepository, "findOwned">
   usageFor: UsageRecorder
-  llm: Pick<LlmPort, "interviewerMove">
+  llm: Pick<LlmPort, "interviewerMove" | "planInterview">
   logError: (message: string, details: object) => void
 }
 
@@ -78,7 +84,7 @@ const toState = ({ session, turns }: StoredSession): InterviewState => ({
 const toTurnRow = (
   planned: PlannedTurn,
   sequenceNo: number,
-  result: LlmResult<InterviewerMove> | undefined
+  result: LlmResult<unknown> | undefined
 ) => ({
   sequenceNo,
   mainQuestionNo: planned.mainQuestionNo,
@@ -86,7 +92,7 @@ const toTurnRow = (
   questionText: planned.questionText,
   questionMeta: {
     source: planned.isFallback ? "fallback" : "ai",
-    topic: planned.topic,
+    topicId: planned.topicId,
     modelId: result?.modelId ?? null,
     promptVersion: result?.promptVersion ?? null
   }
@@ -130,17 +136,45 @@ export const createInterviewSessionService = ({
 
   const reload = async (userId: string, sessionId: string) => toState(await load(userId, sessionId))
 
-  // AI lỗi không được làm hỏng phiên: Orchestrator dùng câu dự phòng
-  const propose = async (session: Session, snapshot: ContextSnapshot, turns: Turn[]) => {
+  const contextOf = (session: Session, snapshot: ContextSnapshot) => ({
+    role: session.role,
+    level: session.level,
+    interviewType: session.interviewType,
+    language: session.language,
+    durationMinutes: session.durationMinutes,
+    maxQuestions: session.maxQuestions,
+    candidate: snapshot.candidate,
+    jd: snapshot.jd
+  })
+
+  const createPlan = async (
+    session: Session,
+    snapshot: ContextSnapshot
+  ): Promise<LlmResult<InterviewPlan> | undefined> => {
+    try {
+      const result = await llm.planInterview(
+        contextOf(session, snapshot),
+        usageFor(session.userId, "INTERVIEW_PLAN", session.id)
+      )
+      if (isValidPlan(result.data, session.interviewType)) return result
+    } catch {
+      logError("Không tạo được kế hoạch phỏng vấn", { sessionId: session.id })
+    }
+    return undefined
+  }
+
+  const propose = async (
+    session: Session,
+    snapshot: ContextSnapshot,
+    turns: Turn[],
+    topics: ReturnType<typeof selectTopics>
+  ) => {
     try {
       return await llm.interviewerMove(
         {
-          role: session.role,
-          level: session.level,
-          interviewType: session.interviewType,
-          language: session.language,
-          candidate: snapshot.candidate,
-          jd: snapshot.jd,
+          ...contextOf(session, snapshot),
+          currentTopic: topics.currentTopic,
+          nextTopic: topics.remaining[0] ?? null,
           askedQuestions: turns.map((turn) => turn.questionText),
           recentTurns: turns
             .slice(-RECENT_TURNS)
@@ -148,8 +182,8 @@ export const createInterviewSessionService = ({
         },
         usageFor(session.userId, "NEXT_QUESTION", session.id)
       )
-    } catch (error) {
-      logError("Interviewer AI failed", { sessionId: session.id, err: error })
+    } catch {
+      logError("Không tạo được câu hỏi", { sessionId: session.id })
       return undefined
     }
   }
@@ -183,12 +217,14 @@ export const createInterviewSessionService = ({
       return toState(stored)
 
     const enoughTime = deadline.getTime() - now.getTime() >= MIN_QUESTION_SECONDS * 1000
+    const plan = isValidPlan(session.interviewPlan, session.interviewType)
+      ? session.interviewPlan
+      : samplePlan(session.interviewType, session.language)
+    const topics = selectTopics(plan, turns, session.language)
     const result = enoughTime
-      ? await propose(session, session.contextSnapshot as unknown as ContextSnapshot, turns)
+      ? await propose(session, session.contextSnapshot as unknown as ContextSnapshot, turns, topics)
       : undefined
-    const planned = enoughTime
-      ? decideNextTurn(result?.data, turns, session, session.language)
-      : null
+    const planned = enoughTime ? decideNextTurn(result?.data, turns, session, topics) : null
     await repository.saveNext(
       session,
       last.id,
@@ -228,12 +264,24 @@ export const createInterviewSessionService = ({
         )
       }
 
-      const result = await propose(session, snapshot, [])
-      const planned = decideNextTurn(result?.data, [], session, session.language)
-      if (planned === null) throw new SessionInvalidStateError()
-
+      const result = await createPlan(session, snapshot)
+      const plan = result?.data ?? samplePlan(session.interviewType, session.language)
+      const first = plan.topics[0]
+      if (!first) throw new SessionInvalidStateError()
+      const planned: PlannedTurn = {
+        kind: "MAIN",
+        mainQuestionNo: 1,
+        questionText: first.openingQuestion,
+        topicId: first.id,
+        isFallback: !result
+      }
       try {
-        const started = await repository.start(session, snapshot, toTurnRow(planned, 1, result))
+        const started = await repository.start(
+          session,
+          snapshot,
+          plan,
+          toTurnRow(planned, 1, result)
+        )
         if (!started) throw new SessionInvalidStateError()
       } catch (error) {
         if (isUniqueViolation(error)) {

@@ -1,3 +1,4 @@
+import { samplePlan } from "@/modules/interview/domain/interview-plan"
 import type { LlmPort, LlmResult, UsageListener } from "@/ai/ports/llm-port"
 
 const toFakeResult = <T>(onUsage: UsageListener | undefined, data: T): Promise<LlmResult<T>> => {
@@ -53,16 +54,20 @@ export const createFakeLlm = (): LlmPort => ({
       seniorityHints: ["[mẫu] 1–2 năm kinh nghiệm"]
     }),
 
-  interviewerMove: ({ askedQuestions, recentTurns }, onUsage) => {
+  planInterview: ({ interviewType, language }, onUsage) =>
+    toFakeResult(onUsage, samplePlan(interviewType, language)),
+  interviewerMove: ({ language, nextTopic, recentTurns }, onUsage) => {
     const answer = recentTurns.at(-1)?.answer
     return toFakeResult(onUsage, {
       quickEvaluation:
         answer === undefined || answer === null
           ? null
           : { sufficientEvidence: answer.length >= 40, note: "[mẫu] Đánh giá theo độ dài" },
-      followUpQuestion: "[mẫu] Bạn có thể nêu một ví dụ cụ thể không?",
-      nextQuestion: `[mẫu] Câu hỏi số ${askedQuestions.length + 1}?`,
-      topic: "mẫu"
+      followUpQuestion:
+        language === "en"
+          ? "Could you give a specific example?"
+          : "[mẫu] Bạn có thể nêu một ví dụ cụ thể không?",
+      nextQuestion: nextTopic?.openingQuestion ?? null
     })
   }
 })

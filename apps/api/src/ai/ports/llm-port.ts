@@ -2,6 +2,8 @@ import type {
   CandidateProfile,
   InterviewerMove,
   InterviewLevel,
+  InterviewPlan,
+  InterviewTopic,
   InterviewRole,
   InterviewType,
   JdSummary,
@@ -9,13 +11,20 @@ import type {
 } from "@mock-interview/contracts"
 
 // Không gửi lại toàn bộ CV: chỉ hồ sơ đã trích, tóm tắt JD và vài lượt gần nhất
-export interface InterviewContext {
+export interface PlanContext {
+  maxQuestions: number
+  durationMinutes: number
   role: InterviewRole
   level: InterviewLevel
   interviewType: InterviewType
   language: Language
   candidate: CandidateProfile
   jd: JdSummary | null
+}
+
+export interface InterviewContext extends PlanContext {
+  currentTopic: InterviewTopic | null
+  nextTopic: InterviewTopic | null
   askedQuestions: string[]
   recentTurns: { question: string; answer: string | null }[]
 }
@@ -42,6 +51,10 @@ export type UsageListener = (attempt: AiAttempt) => void
 export interface LlmPort {
   analyzeCv: (cvText: string, onUsage?: UsageListener) => Promise<LlmResult<CandidateProfile>>
   summarizeJd: (jdText: string, onUsage?: UsageListener) => Promise<LlmResult<JdSummary>>
+  planInterview: (
+    context: PlanContext,
+    onUsage?: UsageListener
+  ) => Promise<LlmResult<InterviewPlan>>
   interviewerMove: (
     context: InterviewContext,
     onUsage?: UsageListener
