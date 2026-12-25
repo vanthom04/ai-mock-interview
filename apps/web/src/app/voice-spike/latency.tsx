@@ -1,21 +1,16 @@
 import { useRef, useState, useEffect } from "react"
+import { ANSWER_MAX_LENGTH, type InterviewState } from "@mock-interview/contracts"
 import {
-  InterviewStateResponseSchema,
-  InterviewParamsSchema,
-  ANSWER_MAX_LENGTH
-} from "@mock-interview/contracts"
-import { Value } from "typebox/value"
-import { apiFetch } from "@/shared/api/api-client"
+  answerTurn,
+  pendingTurn,
+  getInterview
+} from "@/features/interview-session/services/interview-api"
 import type { Locale } from "./samples"
 
-async function getTurn(path: string, init: RequestInit) {
-  const response = await apiFetch(path, init)
-  const body: unknown = await response.json()
-  if (!Value.Check(InterviewStateResponseSchema, body)) throw new Error("Phản hồi sai định dạng.")
-  const { id, status, language, turns } = body.data
-  const turn = turns.find((item) => item.status === "AWAITING_ANSWER")
-  if (status !== "IN_PROGRESS" || !turn) throw new Error("Phiên không có câu đang chờ trả lời.")
-  return { id, turn, locale: language === "vi" ? ("vi-VN" as const) : ("en-US" as const) }
+function getTurn(state: InterviewState) {
+  const turn = pendingTurn(state)
+  if (!turn) throw new Error("Phiên không có câu đang chờ trả lời.")
+  return { turn, locale: state.language === "vi" ? ("vi-VN" as const) : ("en-US" as const) }
 }
 
 type Props = {
@@ -27,7 +22,7 @@ type Props = {
 export function Latency({ busy, setBusy, play }: Props) {
   const [id, setId] = useState("")
   const [answer, setAnswer] = useState("")
-  const [current, setCurrent] = useState<Awaited<ReturnType<typeof getTurn>>>()
+  const [current, setCurrent] = useState<ReturnType<typeof getTurn>>()
   const [error, setError] = useState("")
   const request = useRef<AbortController | null>(null)
   useEffect(() => () => request.current?.abort(), [])
@@ -39,17 +34,11 @@ export function Latency({ busy, setBusy, play }: Props) {
     setError("")
     setBusy("api")
     try {
-      if (!Value.Check(InterviewParamsSchema, { id })) throw new Error("Cần UUID của phiên thử.")
-      const base = "/api/v1/interviews/" + id
-      const next =
+      const state =
         send && current
-          ? await getTurn(base + "/turns/" + current.turn.id + "/answer", {
-              signal: controller.signal,
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ answerText: answer.trim() })
-            })
-          : await getTurn(base, { signal: controller.signal })
+          ? await answerTurn(id, current.turn.id, answer, controller.signal)
+          : await getInterview(id, controller.signal)
+      const next = getTurn(state)
       if (controller.signal.aborted) return
       if (send && next.turn.id === current?.turn.id) throw new Error("Chưa có câu mới.")
       setCurrent(next)

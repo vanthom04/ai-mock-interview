@@ -31,8 +31,17 @@ e2e/                   Playwright critical flows
 ```
 
 `src/shared/api/api-client.ts` gọi API và kiểm tra response bằng schema ở
-`@mock-interview/contracts`. Form, transcript và phiên luyện vẫn dùng dữ liệu
-mock khi API nghiệp vụ tương ứng chưa được triển khai.
+`@mock-interview/contracts`. Trang đo C1 dùng chung API phiên. Phòng phỏng vấn vẫn dùng mock trong khi chờ tích hợp giao diện F3.
+
+## API phòng phỏng vấn (F3)
+
+Dùng [interview-api.ts](src/features/interview-session/services/interview-api.ts) sau khi khôi phục đăng nhập. Các hàm gọi API trả `InterviewState` từ contracts và nhận `AbortSignal` ở đối số cuối. Hủy yêu cầu khi rời phòng hoặc đổi phiên để tránh hiển thị phản hồi cũ.
+
+- Khi người dùng bắt đầu, gọi `startInterview(id)` với UUID do F2 tạo. Khi mở lại URL, gọi `restoreInterview(id)`. Nếu chỉ cần đọc trạng thái, dùng `getInterview(id)`.
+- Lấy câu hiện tại bằng `pendingTurn(state)`. Gửi `answerTurn(id, turn.id, text)` với ID của lượt đang soạn. Giữ bản nháp và khóa nút gửi trong khi chờ. Nếu mất kết nối hoặc gặp `409 SESSION_INVALID_STATE`, tải lại bằng `restoreInterview` trước khi quyết định gửi lại.
+- Khi bắt đầu, khôi phục hoặc trả lời, nếu phiên đang chạy đã lưu câu cuối mà chưa có câu chờ, service gọi `next-question` tối đa một lần. Nếu vẫn thiếu câu, cho phép thử khôi phục lại.
+- Giao diện tính giờ từ `state.endsAt`. Hết giờ, gửi một lần phần đang soạn nếu có nội dung và lượt chờ, tránh gửi trùng với thao tác thủ công. Khi trống, tải lại trạng thái sau thời gian gia hạn 30 giây. Chỉ gọi `finishInterview(id)` khi người dùng chủ động kết thúc vì thao tác này ghi `USER_STOPPED`.
+- Xử lý lỗi HTTP theo `ApiError.status` và `ApiError.code`. Đọc trạng thái server sau mỗi thao tác, kể cả khi kết quả đã là `COMPLETING` hoặc `COMPLETED`.
 
 ## Kiểm tra
 
