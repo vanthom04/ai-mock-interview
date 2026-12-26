@@ -6,7 +6,7 @@ describe("interview session state machine", () => {
   beforeEach(() => useInterviewStore.getState().clear());
 
   it("starts with a private, non-capturing microphone state", () => {
-    useInterviewStore.getState().start({ ...defaultInterviewConfig, role: "Product Designer" }, "session-1");
+    useInterviewStore.getState().start({ ...defaultInterviewConfig, role: "FRONTEND" }, "session-1");
     const session = useInterviewStore.getState().session;
     expect(session?.phase).toBe("aiSpeaking");
     expect(session?.micEnabled).toBe(false);
@@ -14,7 +14,7 @@ describe("interview session state machine", () => {
   });
 
   it("accepts an answer only in the user's turn and advances the question", () => {
-    useInterviewStore.getState().start({ ...defaultInterviewConfig, role: "Product Designer" }, "session-2");
+    useInterviewStore.getState().start({ ...defaultInterviewConfig, role: "FRONTEND" }, "session-2");
     expect(useInterviewStore.getState().commitAnswer("early answer")).toBe(false);
     useInterviewStore.getState().setPhase("userSpeaking");
     expect(useInterviewStore.getState().commitAnswer("I aligned the team around a measurable goal.")).toBe(true);
@@ -27,7 +27,7 @@ describe("interview session state machine", () => {
   });
 
   it("keeps a committed transcript answer when the transcript panel is toggled", () => {
-    useInterviewStore.getState().start({ ...defaultInterviewConfig, role: "Marketing Specialist" }, "session-transcript");
+    useInterviewStore.getState().start({ ...defaultInterviewConfig, role: "BACKEND" }, "session-transcript");
     useInterviewStore.getState().setPhase("userSpeaking");
     const answer = "I tested two campaign messages and adjusted the budget based on conversion data.";
     expect(useInterviewStore.getState().commitAnswer(answer)).toBe(true);
@@ -41,10 +41,10 @@ describe("interview session state machine", () => {
   });
 
   it("creates an unscored session summary when the interview ends", () => {
-    useInterviewStore.getState().start({ ...defaultInterviewConfig, role: "Analyst" }, "session-3");
+    useInterviewStore.getState().start({ ...defaultInterviewConfig, role: "FULLSTACK" }, "session-3");
     useInterviewStore.getState().tick();
     const summary = useInterviewStore.getState().finish("interrupted");
-    expect(summary).toMatchObject({ id: "session-3", role: "Analyst", status: "interrupted", mock: true });
+    expect(summary).toMatchObject({ id: "session-3", role: "FULLSTACK", status: "interrupted", mock: true });
     expect(useInterviewStore.getState().session?.phase).toBe("ended");
   });
 });

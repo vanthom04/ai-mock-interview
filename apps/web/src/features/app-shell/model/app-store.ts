@@ -1,9 +1,18 @@
 import { create } from "zustand";
-import type { InterviewConfig, InterviewLanguage, SessionSummary } from "@/features/interview-session/domain/models";
+import {
+  InterviewLevelSchema,
+  InterviewParamsSchema,
+  InterviewRoleSchema,
+  InterviewTypeSchema,
+  LanguageSchema,
+  SESSION_DURATIONS_MINUTES,
+} from "@mock-interview/contracts";
+import { Value } from "typebox/value";
+import type { InterviewConfig, InterviewDuration, InterviewLanguage, SessionSummary } from "@/features/interview-session/domain/models";
 import { defaultInterviewConfig } from "@/features/interview-session/domain/models";
 
 export type AppLanguage = "vi" | "en";
-type PersistedConfig = Pick<InterviewConfig, "role" | "level" | "type" | "language" | "duration">;
+type PersistedConfig = Pick<InterviewConfig, "role" | "level" | "type" | "language" | "duration" | "interviewId">;
 const STORAGE_KEY = "interviewlab.demo-state.v1";
 
 type AppState = {
@@ -32,6 +41,7 @@ const persist = (state: Pick<AppState, "language" | "config" | "sessions">) => {
     type: state.config.type,
     language: state.config.language,
     duration: state.config.duration,
+    interviewId: state.config.interviewId,
   };
   localStorage.setItem(STORAGE_KEY, JSON.stringify({
     language: state.language,
@@ -61,9 +71,22 @@ export const useAppStore = create<AppState>((set, get) => ({
       } | null;
       if (saved) {
         const sessions = Array.isArray(saved.sessions) ? saved.sessions.filter((session) => !session.id.startsWith("demo-")) : [];
+        const savedConfig = saved.config ?? {};
+        const role = Value.Check(InterviewRoleSchema, savedConfig.role) ? savedConfig.role : defaultInterviewConfig.role;
+        const level = Value.Check(InterviewLevelSchema, savedConfig.level) ? savedConfig.level : defaultInterviewConfig.level;
+        const type = Value.Check(InterviewTypeSchema, savedConfig.type) ? savedConfig.type : defaultInterviewConfig.type;
+        const language = Value.Check(LanguageSchema, savedConfig.language) ? savedConfig.language : defaultInterviewConfig.language;
+        const duration = SESSION_DURATIONS_MINUTES.includes(savedConfig.duration as InterviewDuration)
+          ? (savedConfig.duration as InterviewDuration)
+          : defaultInterviewConfig.duration;
+        const interviewId =
+          typeof savedConfig.interviewId === "string" &&
+          Value.Check(InterviewParamsSchema, { id: savedConfig.interviewId })
+            ? savedConfig.interviewId
+            : null;
         set({
           language: saved.language === "en" ? "en" : "vi",
-          config: { ...defaultInterviewConfig, ...saved.config, cv: null, jobDescription: "" },
+          config: { ...defaultInterviewConfig, role, level, type, language, duration, cv: null, jobDescription: "", interviewId },
           sessions,
         });
         if (Array.isArray(saved.sessions) && sessions.length !== saved.sessions.length) persist(get());

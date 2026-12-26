@@ -1,32 +1,50 @@
-export const experienceLevels = ["fresher", "junior", "mid", "senior"] as const;
-export const interviewTypes = ["professional", "behavioral", "comprehensive"] as const;
-export const interviewLanguages = ["vi", "en"] as const;
-export const interviewDurations = [15, 30, 45] as const;
+import {
+  INTERVIEW_LEVELS,
+  INTERVIEW_ROLES,
+  INTERVIEW_TYPES,
+  LANGUAGES,
+  SESSION_DURATIONS_MINUTES,
+  type CvListItem,
+  type InterviewLevel,
+  type InterviewRole,
+  type InterviewType,
+  type Language,
+  type SessionDurationMinutes,
+} from "@mock-interview/contracts";
 
-export type ExperienceLevel = (typeof experienceLevels)[number];
-export type InterviewType = (typeof interviewTypes)[number];
-export type InterviewLanguage = (typeof interviewLanguages)[number];
-export type InterviewDuration = (typeof interviewDurations)[number];
-export type CvStatus = "idle" | "validating" | "processing" | "ready" | "error";
+export const interviewRoles = INTERVIEW_ROLES;
+export const experienceLevels = INTERVIEW_LEVELS;
+export const interviewTypes = INTERVIEW_TYPES;
+export const interviewLanguages = LANGUAGES;
+export const interviewDurations = SESSION_DURATIONS_MINUTES;
+
+export type { InterviewRole, InterviewType };
+export type ExperienceLevel = InterviewLevel;
+export type InterviewLanguage = Language;
+export type InterviewDuration = SessionDurationMinutes;
+export type CvDocument = CvListItem;
 export type SessionStatus = "completed" | "interrupted";
 export type Speaker = "ai" | "user";
 
-export type CvDocument = {
-  id: string;
-  name: string;
-  mimeType: string;
-  sizeBytes: number;
-  status: Extract<CvStatus, "ready">;
+export const ROLE_LABELS: Record<InterviewRole, string> = {
+  BACKEND: "Backend",
+  FRONTEND: "Frontend",
+  FULLSTACK: "Fullstack",
 };
+
+export function formatRoleLabel(role: string): string {
+  return role in ROLE_LABELS ? ROLE_LABELS[role as InterviewRole] : role;
+}
 
 export type InterviewConfig = {
   cv: CvDocument | null;
-  role: string;
+  role: InterviewRole;
   jobDescription: string;
   level: ExperienceLevel;
   type: InterviewType;
   language: InterviewLanguage;
   duration: InterviewDuration;
+  interviewId: string | null;
 };
 
 export type ConversationTurn = {
@@ -76,18 +94,20 @@ export type SessionSummary = {
 
 export const defaultInterviewConfig: InterviewConfig = {
   cv: null,
-  role: "",
+  role: "BACKEND",
   jobDescription: "",
-  level: "junior",
-  type: "comprehensive",
+  level: "JUNIOR",
+  type: "MIXED",
   language: "vi",
   duration: 30,
+  interviewId: null,
 };
 
 export const mockQuestions = (role: string, language: InterviewLanguage) => {
+  const roleLabel = formatRoleLabel(role);
   if (language === "vi") {
     return [
-      `Hãy giới thiệu ngắn gọn về kinh nghiệm của bạn và điều gì khiến bạn phù hợp với vị trí ${role}?`,
+      `Hãy giới thiệu ngắn gọn về kinh nghiệm của bạn và điều gì khiến bạn phù hợp với vị trí ${roleLabel}?`,
       "Hãy kể về một tình huống công việc khó khăn gần đây. Bạn đã xử lý và đạt kết quả như thế nào?",
       "Khi có nhiều ưu tiên cùng lúc, bạn quyết định việc nào cần làm trước ra sao?",
       "Bạn đã nhận phản hồi khó nghe nào và đã áp dụng nó vào công việc thế nào?",
@@ -95,7 +115,7 @@ export const mockQuestions = (role: string, language: InterviewLanguage) => {
     ];
   }
   return [
-    `Could you briefly introduce your experience and explain what makes you a good fit for ${role}?`,
+    `Could you briefly introduce your experience and explain what makes you a good fit for ${roleLabel}?`,
     "Tell me about a challenging situation at work. How did you handle it, and what was the outcome?",
     "How do you decide what to work on first when several priorities compete?",
     "What difficult feedback have you received, and how did you apply it?",
