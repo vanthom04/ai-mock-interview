@@ -8,6 +8,126 @@ export async function installOfflineAuth(page: Page) {
   let email = "candidate@example.com";
   let password: string | null = null;
   let resetUsed = false;
+  const meta = { correlationId: "offline-fixture" };
+  let profile: { fullName: string; targetRole: string; experienceYears: number; createdAt: string; updatedAt: string } | null = {
+    fullName: "Candidate",
+    targetRole: "BACKEND",
+    experienceYears: 2,
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+  };
+  const cvId = "11111111-1111-4111-8111-111111111111";
+  const jdId = "22222222-2222-4222-8222-222222222222";
+  const interviewId = "33333333-3333-4333-8333-333333333333";
+  const cvs: Array<{
+    id: string;
+    originalFileName: string;
+    fileType: "PDF" | "DOCX";
+    fileSizeBytes: number;
+    parseStatus: "PROCESSING" | "READY" | "FAILED";
+    parseErrorCode: string | null;
+    createdAt: string;
+  }> = [];
+
+  await page.route("**/api/v1/**", async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    const method = route.request().method();
+    if (path === "/api/v1/users/me/profile" && method === "GET") {
+      if (!profile) return route.fulfill({ status: 404, json: { data: null, error: { code: "NOT_FOUND", message: "Profile not found" }, meta } });
+      return route.fulfill({ json: { data: profile, error: null, meta } });
+    }
+    if (path === "/api/v1/users/me/profile" && method === "PUT") {
+      const body = route.request().postDataJSON() as { fullName: string; targetRole: string; experienceYears: number };
+      const now = new Date().toISOString();
+      profile = { ...body, createdAt: profile?.createdAt ?? now, updatedAt: now };
+      return route.fulfill({ json: { data: profile, error: null, meta } });
+    }
+    if (path === "/api/v1/cvs" && method === "GET") {
+      return route.fulfill({ json: { data: cvs, error: null, meta } });
+    }
+    if (path === "/api/v1/cvs" && method === "POST") {
+      const rawBody = route.request().postData() ?? "";
+      const fileNameMatch = rawBody.match(/filename="([^"]+)"/);
+      const originalFileName = fileNameMatch?.[1] ?? "profile.pdf";
+      const fileType = originalFileName.toLowerCase().endsWith(".docx") ? ("DOCX" as const) : ("PDF" as const);
+      const item = {
+        id: cvId,
+        originalFileName,
+        fileType,
+        fileSizeBytes: 12_345,
+        parseStatus: "PROCESSING" as const,
+        parseErrorCode: null,
+        createdAt: new Date().toISOString(),
+      };
+      cvs.splice(0, cvs.length, item);
+      return route.fulfill({ status: 201, json: { data: { ...item, profile: null }, error: null, meta } });
+    }
+    if (path === `/api/v1/cvs/${cvId}` && method === "GET") {
+      const current = cvs.find((item) => item.id === cvId);
+      if (!current) {
+        return route.fulfill({ status: 404, json: { data: null, error: { code: "NOT_FOUND", message: "CV not found" }, meta } });
+      }
+      if (current.parseStatus === "PROCESSING") {
+        const lower = current.originalFileName.toLowerCase();
+        if (lower.includes("scan")) {
+          current.parseStatus = "FAILED";
+          current.parseErrorCode = "UNSUPPORTED_SCAN";
+        } else if (lower.includes("corrupt")) {
+          current.parseStatus = "FAILED";
+          current.parseErrorCode = "CV_PARSE_FAILED";
+        } else {
+          current.parseStatus = "READY";
+          current.parseErrorCode = null;
+        }
+      }
+      return route.fulfill({ json: { data: { ...current, profile: null }, error: null, meta } });
+    }
+    if (path.startsWith("/api/v1/cvs/") && method === "DELETE") {
+      cvs.splice(0, cvs.length);
+      return route.fulfill({ status: 204 });
+    }
+    if (path === "/api/v1/job-descriptions" && method === "POST") {
+      return route.fulfill({
+        status: 201,
+        json: {
+          data: {
+            id: jdId,
+            title: null,
+            summary: { title: "Backend", requiredSkills: [], niceToHave: [], responsibilities: [], seniorityHints: [] },
+            createdAt: new Date().toISOString(),
+          },
+          error: null,
+          meta,
+        },
+      });
+    }
+    if (path === "/api/v1/interviews" && method === "POST") {
+      const body = route.request().postDataJSON() as Record<string, unknown>;
+      return route.fulfill({
+        status: 201,
+        json: {
+          data: {
+            id: interviewId,
+            status: "READY",
+            version: 1,
+            cvId: body.cvId ?? cvId,
+            jdId: body.jdId ?? null,
+            role: body.role ?? "BACKEND",
+            level: body.level ?? "JUNIOR",
+            interviewType: body.interviewType ?? "MIXED",
+            durationMinutes: body.durationMinutes ?? 30,
+            language: body.language ?? "vi",
+            storeAudio: false,
+            createdAt: new Date().toISOString(),
+          },
+          error: null,
+          meta,
+        },
+      });
+    }
+    return route.fulfill({ status: 404, json: { data: null, error: { code: "NOT_FOUND", message: `Unhandled ${method} ${path}` }, meta } });
+  });
+
   await page.route("**/api/auth/**", async (route) => {
     const path = new URL(route.request().url()).pathname;
     const user = {

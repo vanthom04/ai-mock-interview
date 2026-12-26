@@ -35,11 +35,11 @@ test("candidate can sign in, configure and finish an interview", async ({ page }
     expect(size.scrollWidth, `setup overflow at ${width}px`).toBeLessThanOrEqual(size.clientWidth);
   }
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.getByLabel("Vị trí ứng tuyển mục tiêu").fill("Product Designer");
+  await page.getByRole("button", { name: "Frontend" }).click();
   await page.getByLabel("Chọn tệp CV").setInputFiles({ name: "resume.txt", mimeType: "text/plain", buffer: Buffer.from("not a CV") });
-  await expect(page.getByRole("alert").filter({ hasText: "Chọn tệp PDF hoặc DOCX nhỏ hơn 10 MB." })).toBeVisible();
+  await expect(page.getByRole("alert").filter({ hasText: "Chọn tệp PDF hoặc DOCX nhỏ hơn 5 MB." })).toBeVisible();
   await page.getByLabel("Chọn tệp CV").setInputFiles({ name: "profile.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4 demo") });
-  await expect(page.getByText("Tệp đã sẵn sàng").first()).toBeVisible();
+  await expect(page.getByText("CV đã phân tích xong").first()).toBeVisible();
   await page.getByRole("button", { name: "Tiếp tục" }).click();
   await page.getByRole("button", { name: "Tiếp tục" }).click();
   await page.getByRole("button", { name: "Kiểm tra Micro & Loa" }).click();
@@ -121,9 +121,9 @@ test("candidate can sign in, configure and finish an interview", async ({ page }
   await page.screenshot({ path: "test-results/report-desktop.png", fullPage: true });
 
   await page.getByRole("button", { name: "Luyện thêm một buổi" }).click();
-  await page.getByLabel("Vị trí ứng tuyển mục tiêu").fill("Product Designer");
+  await page.getByRole("button", { name: "Frontend" }).click();
   await page.getByLabel("Chọn tệp CV").setInputFiles({ name: "profile.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4 demo") });
-  await expect(page.getByText("Tệp đã sẵn sàng").first()).toBeVisible();
+  await expect(page.getByText("CV đã phân tích xong").first()).toBeVisible();
   await page.getByRole("button", { name: "Tiếp tục" }).click();
   await page.getByRole("button", { name: "Tiếp tục" }).click();
   await page.getByRole("button", { name: "Kiểm tra Micro & Loa" }).click();
@@ -159,7 +159,7 @@ test("candidate can sign in, configure and finish an interview", async ({ page }
   await expect(page).toHaveURL(/\/app$/);
   await page.getByRole("link", { name: "Lịch sử", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Lịch sử luyện tập" })).toBeVisible();
-  const interruptedSession = page.getByRole("article").filter({ hasText: "Product Designer" }).first();
+  const interruptedSession = page.getByRole("article").filter({ hasText: "FRONTEND" }).first();
   await expect(interruptedSession.getByText("Đã gián đoạn")).toBeVisible();
   await interruptedSession.getByRole("link", { name: "Xem báo cáo" }).click();
   await expect(page.getByText(/Hãy giới thiệu ngắn gọn về kinh nghiệm/)).toBeVisible();

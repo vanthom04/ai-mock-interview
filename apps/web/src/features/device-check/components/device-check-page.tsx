@@ -1,10 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { ArrowLeft, AudioLines, Check, CircleAlert, Headphones, Mic2, ShieldCheck, Volume2 } from "lucide-react";
+import { InterviewParamsSchema } from "@mock-interview/contracts";
+import { Value } from "typebox/value";
 import { browserAudioService, microphoneError } from "../services/browser-audio-service";
+import { formatRoleLabel } from "@/features/interview-session/domain/models";
 import { useAppStore } from "@/features/app-shell/model/app-store";
 import { useInterviewStore } from "@/features/interview-session/model/interview-store";
 import { useCopy } from "@/shared/i18n/use-copy";
@@ -13,10 +16,26 @@ import { Panel } from "@/shared/ui/panel";
 
 type MicState = "idle" | "checking" | "ready" | "denied" | "unavailable" | "noSignal" | "failed";
 
+function resolveInterviewId(fromQuery: string | null, fromStore: string | null): string | null {
+  if (fromQuery && Value.Check(InterviewParamsSchema, { id: fromQuery })) return fromQuery;
+  if (fromStore && Value.Check(InterviewParamsSchema, { id: fromStore })) return fromStore;
+  return null;
+}
+
 export function DeviceCheckPage() {
+  return (
+    <Suspense fallback={<main className="page-enter page-shell px-4 pb-16 pt-7 sm:px-6 lg:px-8" />}>
+      <DeviceCheckContent />
+    </Suspense>
+  );
+}
+
+function DeviceCheckContent() {
   const t = useCopy();
   const router = useRouter();
+  const search = useSearchParams();
   const config = useAppStore((state) => state.config);
+  const interviewId = resolveInterviewId(search.get("interviewId"), config.interviewId);
   const [mic, setMic] = useState<MicState>("idle");
   const [speakerPlayed, setSpeakerPlayed] = useState(false);
   const [speakerBusy, setSpeakerBusy] = useState(false);
@@ -73,14 +92,17 @@ export function DeviceCheckPage() {
   }
 
   function continueToInterview() {
+    if (!interviewId) {
+      router.push("/app/interviews/new");
+      return;
+    }
     void browserAudioService.stop();
-    const sessionId = `session-${Date.now().toString(36)}`;
-    useInterviewStore.getState().start(config, sessionId);
-    router.push(`/app/interviews/${sessionId}/live`);
+    useInterviewStore.getState().start({ ...config, interviewId }, interviewId);
+    router.push(`/app/interviews/${interviewId}/live`);
   }
 
   const micLabel = mic === "ready" ? t("micReady") : mic === "checking" ? t("micChecking") : mic === "denied" ? t("micDenied") : mic === "unavailable" ? t("deviceUnavailable") : mic === "noSignal" ? t("micNoSignal") : mic === "failed" ? t("errorMicrophone") : t("micIdle");
-  const canContinue = mic === "ready" && speakerPlayed;
+  const canContinue = mic === "ready" && speakerPlayed && interviewId !== null;
 
   return (
     <main className="page-enter page-shell px-4 pb-16 pt-7 sm:px-6 lg:px-8">
@@ -96,7 +118,7 @@ export function DeviceCheckPage() {
             </div></div></Panel>
           <Panel className="p-5 sm:p-6"><div className="flex items-start gap-4"><div className="grid size-12 shrink-0 place-items-center rounded-xl bg-surface-container text-primary"><Headphones aria-hidden className="size-6" /></div><div className="min-w-0 flex-1"><div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-semibold">{t("speaker")}</h2><p className="mt-1 text-xs text-on-surface-variant">{speakerPlayed ? t("speakerReady") : t("micIdle")}</p></div><span className={`grid size-8 place-items-center rounded-full ${speakerPlayed ? "bg-tertiary/10 text-tertiary" : "bg-surface-container-low text-outline"}`}>{speakerPlayed ? <Check aria-hidden className="size-4" /> : <Volume2 aria-hidden className="size-4" />}</span></div><p className="mt-3 text-sm text-on-surface-variant">Phát một âm thanh ngắn để xác nhận loa hoặc tai nghe của bạn.</p><Button className="mt-5" variant="secondary" onClick={() => void playSound()} busy={speakerBusy} icon={<Volume2 aria-hidden className="size-4" />}>{t("playTestSound")}</Button></div></div></Panel>
         </div>
-        <Panel className="overflow-hidden lg:sticky lg:top-24 lg:col-span-4"><div className="flex items-center gap-3 bg-surface-container-low p-5"><span className="grid size-9 place-items-center rounded-lg bg-primary text-on-primary"><ShieldCheck aria-hidden className="size-[18px]" /></span><div><h2 className="text-sm font-semibold">{t("summaryTitle")}</h2><p className="text-xs text-on-surface-variant">{t("summaryHint")}</p></div></div><div className="space-y-3 p-5"><div className="rounded-lg bg-surface-container-low p-3"><span className="text-[11px] font-semibold text-on-surface-variant">{t("targetRole")}</span><p className="mt-1 text-sm font-semibold">{config.role || "—"}</p></div><div className="rounded-lg bg-surface-container-low p-3"><span className="text-[11px] font-semibold text-on-surface-variant">{t("duration")}</span><p className="mt-1 text-sm font-medium">{config.duration} {config.language === "vi" ? "phút" : "minutes"}</p></div><div className="rounded-lg bg-secondary-container/45 p-3 text-xs leading-5 text-on-secondary-container"><AudioLines aria-hidden className="mr-1 inline size-4 align-[-3px]" />{t("speechFeatureNotice")}</div><div className="pt-2"><Button className="w-full" disabled={!canContinue} onClick={continueToInterview} icon={<span aria-hidden>→</span>}>{t("enterInterview")}</Button>{!canContinue && <p className="mt-2 text-center text-[11px] leading-5 text-on-surface-variant">{t("deviceContinueHint")}</p>}</div></div></Panel>
+        <Panel className="overflow-hidden lg:sticky lg:top-24 lg:col-span-4"><div className="flex items-center gap-3 bg-surface-container-low p-5"><span className="grid size-9 place-items-center rounded-lg bg-primary text-on-primary"><ShieldCheck aria-hidden className="size-[18px]" /></span><div><h2 className="text-sm font-semibold">{t("summaryTitle")}</h2><p className="text-xs text-on-surface-variant">{t("summaryHint")}</p></div></div><div className="space-y-3 p-5"><div className="rounded-lg bg-surface-container-low p-3"><span className="text-[11px] font-semibold text-on-surface-variant">{t("targetRole")}</span><p className="mt-1 text-sm font-semibold">{formatRoleLabel(config.role) || "—"}</p></div><div className="rounded-lg bg-surface-container-low p-3"><span className="text-[11px] font-semibold text-on-surface-variant">{t("duration")}</span><p className="mt-1 text-sm font-medium">{config.duration} {config.language === "vi" ? "phút" : "minutes"}</p></div><div className="rounded-lg bg-secondary-container/45 p-3 text-xs leading-5 text-on-secondary-container"><AudioLines aria-hidden className="mr-1 inline size-4 align-[-3px]" />{t("speechFeatureNotice")}</div><div className="pt-2"><Button className="w-full" disabled={!canContinue} onClick={continueToInterview} icon={<span aria-hidden>→</span>}>{t("enterInterview")}</Button>{!canContinue && <p className="mt-2 text-center text-[11px] leading-5 text-on-surface-variant">{t("deviceContinueHint")}</p>}</div></div></Panel>
       </div>
       <div className="mt-5"><button type="button" aria-expanded={expanded} onClick={() => setExpanded((value) => !value)} className="text-xs font-medium text-primary hover:underline">{expanded ? "Ẩn hướng dẫn quyền micro" : "Không thấy yêu cầu cấp quyền?"}</button>{expanded && <div className="mt-3 max-w-3xl rounded-xl border border-outline-variant/50 bg-white p-4 text-xs leading-6 text-on-surface-variant">Trên Chrome hoặc Edge, chọn biểu tượng điều khiển trang cạnh thanh địa chỉ, đặt Microphone thành Allow rồi tải lại trang. Trình duyệt chỉ cho phép micro trong HTTPS hoặc localhost.</div>}</div>
     </main>
