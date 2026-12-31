@@ -27,9 +27,10 @@ export const createFakeLlm = (): LlmPort => ({
       summary
     })
   },
-  analyzeCv: (_cvText, onUsage) =>
+  analyzeCv: (cvText, onUsage) =>
     toFakeResult(onUsage, {
-      skills: [{ name: "TypeScript", evidence: "[mẫu] Kỹ năng: TypeScript" }],
+      // Trích từ đầu vào để còn lại sau filterCvEvidence, nếu không CV nào cũng FAILED
+      skills: [{ name: "TypeScript", evidence: cvText.slice(0, 100) }],
       experience: [
         {
           title: "[mẫu] Backend Developer",

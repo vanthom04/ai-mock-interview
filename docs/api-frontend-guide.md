@@ -284,7 +284,7 @@ Trả `201` với `parseStatus: "PROCESSING"`. Sau đó gọi `getCv` mỗi 2 gi
 | `parseStatus` | Ý nghĩa                                                                   |
 | ------------- | ------------------------------------------------------------------------- |
 | `READY`       | `profile` có dữ liệu                                                      |
-| `FAILED`      | `parseErrorCode`: `UNSUPPORTED_SCAN` (CV ảnh scan) hoặc `CV_PARSE_FAILED` |
+| `FAILED`      | `parseErrorCode`: `UNSUPPORTED_SCAN` (CV ảnh scan), `CV_NO_CONTENT` (không có kỹ năng, kinh nghiệm, dự án, học vấn) hoặc `CV_PARSE_FAILED` |
 
 `profile` do Gemini sinh (mẫu có nhãn `[mẫu]` nếu server không có khóa). AI lỗi hoặc quá tải thì CV thành `FAILED` với `CV_PARSE_FAILED`, cho người dùng upload lại. **Khóa gói miễn phí: chỉ thử bằng CV hư cấu.** Chưa có endpoint liệt kê CV, hãy giữ lại `id`.
 

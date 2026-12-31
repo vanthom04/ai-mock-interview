@@ -57,9 +57,17 @@ export const parseCv = async (
     }
 
     const profile = await llm.analyzeCv(rawText, usageFor(userId, "CV_PROFILE"))
+    const evidenced = filterCvEvidence(profile.data, rawText)
+    const { skills, experience, projects, education } = evidenced
+    // Tài liệu không phải CV hoặc CV không có gì để hỏi: không cho tạo phiên
+    if ([skills, experience, projects, education].every((items) => items.length === 0)) {
+      await repository.markFailed(cvId, "CV_NO_CONTENT")
+      return
+    }
+
     await repository.markReady(cvId, {
       rawText,
-      profile: filterCvEvidence(profile.data, rawText),
+      profile: evidenced,
       profileSchemaVersion: CANDIDATE_PROFILE_SCHEMA_VERSION,
       profilePromptVersion: profile.promptVersion,
       profileModelId: profile.modelId

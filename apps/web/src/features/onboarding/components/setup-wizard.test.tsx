@@ -103,6 +103,20 @@ describe("SetupWizard (F2)", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("PDF dạng ảnh/scan");
   });
 
+  it("displays the no-content reason for a document without CV data", async () => {
+    api.uploadCv.mockResolvedValueOnce({
+      ...readyCv,
+      parseStatus: "FAILED",
+      parseErrorCode: "CV_NO_CONTENT",
+    });
+    render(<SetupWizard />);
+    const user = userEvent.setup();
+    const file = new File(["%PDF-1.4"], "invoice.pdf", { type: "application/pdf" });
+    await user.upload(await screen.findByLabelText("Chọn tệp CV"), file);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Không tìm thấy kỹ năng");
+  });
+
   it("uploads CV, sends optional JD, creates real interview session, and stores interviewId", async () => {
     api.uploadCv.mockResolvedValueOnce(readyCv);
     api.createJobDescription.mockResolvedValueOnce({
