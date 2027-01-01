@@ -117,8 +117,6 @@ export const createInterviewSessionService = ({
   logError
 }: SessionDependencies) => {
   const preparedPlans = new Map<string, Promise<LlmResult<InterviewPlan> | undefined>>()
-  const prewarmCounts = new Map<string, number>()
-  let prewarmDay = ""
   const closeExpired = async (userId: string) => {
     const closed = await repository.closeExpired(userId)
     closed.forEach(enqueueReport)
@@ -259,18 +257,17 @@ export const createInterviewSessionService = ({
 
     async prewarm(userId: string, sessionId: string) {
       if (preparedPlans.has(sessionId) || preparedPlans.size >= 100) return
-      const day = startOfLocalDay(new Date()).toISOString()
-      if (prewarmDay !== day) {
-        prewarmDay = day
-        prewarmCounts.clear()
-      }
-      const count = prewarmCounts.get(userId) ?? 0
-      if (count >= env.MAX_SESSIONS_PER_DAY) return
-      prewarmCounts.set(userId, count + 1)
       const prepared = (async () => {
         try {
           const stored = await load(userId, sessionId)
           if (stored.session.status !== "READY") return undefined
+          await closeExpired(userId)
+          if (await repository.hasActive(userId)) return undefined
+          const startedToday = await repository.countStartedSince(
+            userId,
+            startOfLocalDay(stored.now)
+          )
+          if (startedToday >= env.MAX_SESSIONS_PER_DAY) return undefined
           const snapshot = await takeSnapshot(userId, stored.session)
           return await createPlan(stored.session, snapshot)
         } catch {
@@ -279,11 +276,15 @@ export const createInterviewSessionService = ({
         }
       })()
       preparedPlans.set(sessionId, prepared)
+      const result = await prepared
+      if (!result) {
+        if (preparedPlans.get(sessionId) === prepared) preparedPlans.delete(sessionId)
+        return
+      }
       // Completed plans are useful until start; memory stays bounded if users abandon setup.
       setTimeout(() => {
         if (preparedPlans.get(sessionId) === prepared) preparedPlans.delete(sessionId)
       }, 30 * 60_000).unref()
-      await prepared
     },
 
     async nextQuestion(userId: string, sessionId: string) {

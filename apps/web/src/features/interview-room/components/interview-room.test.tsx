@@ -251,4 +251,27 @@ describe("InterviewRoom (F3)", () => {
       expect(navigation.replace).toHaveBeenCalledWith(`/app/interviews/${interviewId}/completed`);
     });
   });
+
+  it("calls finishInterview and navigates to /app when user clicks Save & leave", async () => {
+    const active = makeInterview();
+    const completed = makeInterview({
+      status: "COMPLETING",
+      endedAt: new Date().toISOString(),
+      endReason: "USER_STOPPED",
+    });
+    api.restoreInterview.mockResolvedValueOnce(active);
+    api.finishInterview.mockResolvedValueOnce(completed);
+
+    render(<InterviewRoom />);
+    await screen.findByText("Hãy mô tả kiến trúc API bạn từng xây dựng.");
+
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("link", { name: "Tổng quan" }));
+    await user.click(screen.getByRole("button", { name: "Lưu và rời phòng" }));
+
+    await waitFor(() => {
+      expect(api.finishInterview).toHaveBeenCalledWith(interviewId, expect.any(AbortSignal));
+      expect(navigation.replace).toHaveBeenCalledWith("/app");
+    });
+  });
 });
