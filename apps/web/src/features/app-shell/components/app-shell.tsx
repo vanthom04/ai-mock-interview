@@ -31,7 +31,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     if (session && isLive) {
       const confirmed = window.confirm(t("confirmEndBody"));
       if (!confirmed) return;
-      useInterviewStore.getState().finish("interrupted");
+      useInterviewStore.getState().clear();
     }
     try { await signOut(); } catch { return; }
     router.replace("/");

@@ -56,8 +56,8 @@ test("candidate can sign in, configure and finish an interview", async ({ page }
   await expect(page.getByText("Âm thanh đã phát")).toBeVisible();
   await page.getByRole("button", { name: "Vào phòng phỏng vấn" }).click();
   await expect(page).toHaveURL(/\/live$/);
-  await expect(page.getByText("AI đang nói").first()).toBeVisible();
   await expect(page.getByText("Đến lượt bạn")).toBeVisible({ timeout: 6_000 });
+  await expect(page.getByText(/Hãy chia sẻ kinh nghiệm thực tế của bạn/)).toBeVisible();
   for (const width of [360, 390, 768, 1024, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     const size = await page.evaluate(() => ({ scrollWidth: document.documentElement.scrollWidth, clientWidth: document.documentElement.clientWidth }));
@@ -162,7 +162,7 @@ test("candidate can sign in, configure and finish an interview", async ({ page }
   const interruptedSession = page.getByRole("article").filter({ hasText: "FRONTEND" }).first();
   await expect(interruptedSession.getByText("Đã gián đoạn")).toBeVisible();
   await interruptedSession.getByRole("link", { name: "Xem báo cáo" }).click();
-  await expect(page.getByText(/Hãy giới thiệu ngắn gọn về kinh nghiệm/)).toBeVisible();
+  await expect(page.getByText(/Hãy chia sẻ kinh nghiệm thực tế của bạn/)).toBeVisible();
   expect(consoleErrors).toEqual([]);
 });
 

@@ -7,6 +7,7 @@ import {
   type CvListItem,
   type InterviewLevel,
   type InterviewRole,
+  type InterviewState,
   type InterviewType,
   type Language,
   type SessionDurationMinutes,
@@ -68,10 +69,12 @@ export type InterviewPhase =
 export type InterviewSession = {
   id: string;
   config: InterviewConfig;
-  startedAt: string;
+  serverState: InterviewState;
+  startedAt: string | null;
+  endsAt: string | null;
   elapsedSeconds: number;
   phase: InterviewPhase;
-  questionIndex: number;
+  activeTurnId: string | null;
   currentQuestion: string;
   turns: ConversationTurn[];
   partialAnswer: string;
@@ -79,6 +82,7 @@ export type InterviewSession = {
   micEnabled: boolean;
   audioEnabled: boolean;
   error: "microphone" | "connection" | "playback" | null;
+  errorMessage: string | null;
 };
 
 export type SessionSummary = {
@@ -103,22 +107,39 @@ export const defaultInterviewConfig: InterviewConfig = {
   interviewId: null,
 };
 
-export const mockQuestions = (role: string, language: InterviewLanguage) => {
-  const roleLabel = formatRoleLabel(role);
-  if (language === "vi") {
-    return [
-      `Hãy giới thiệu ngắn gọn về kinh nghiệm của bạn và điều gì khiến bạn phù hợp với vị trí ${roleLabel}?`,
-      "Hãy kể về một tình huống công việc khó khăn gần đây. Bạn đã xử lý và đạt kết quả như thế nào?",
-      "Khi có nhiều ưu tiên cùng lúc, bạn quyết định việc nào cần làm trước ra sao?",
-      "Bạn đã nhận phản hồi khó nghe nào và đã áp dụng nó vào công việc thế nào?",
-      "Nếu nhận vị trí này, kỹ năng nào bạn muốn phát triển nhất trong sáu tháng đầu?",
-    ];
+export function mapServerTurns(state: InterviewState): ConversationTurn[] {
+  const turns: ConversationTurn[] = [];
+  for (const turn of state.turns) {
+    turns.push({
+      id: `${turn.id}-q`,
+      speaker: "ai",
+      text: turn.questionText,
+      createdAt: turn.askedAt,
+    });
+    if (turn.answerText !== null) {
+      turns.push({
+        id: `${turn.id}-a`,
+        speaker: "user",
+        text: turn.answerText,
+        createdAt: turn.answeredAt ?? turn.askedAt,
+      });
+    }
   }
-  return [
-    `Could you briefly introduce your experience and explain what makes you a good fit for ${roleLabel}?`,
-    "Tell me about a challenging situation at work. How did you handle it, and what was the outcome?",
-    "How do you decide what to work on first when several priorities compete?",
-    "What difficult feedback have you received, and how did you apply it?",
-    "Which skill would you most like to develop in your first six months in this role?",
-  ];
-};
+  return turns;
+}
+
+export function computeElapsedSeconds(startedAt: string | null, endedAt: string | null, nowMs = Date.now()): number {
+  if (!startedAt) return 0;
+  const startMs = Date.parse(startedAt);
+  if (Number.isNaN(startMs)) return 0;
+  const endMs = endedAt ? Date.parse(endedAt) : nowMs;
+  if (Number.isNaN(endMs)) return 0;
+  return Math.max(0, Math.floor((endMs - startMs) / 1000));
+}
+
+export function computeRemainingSeconds(endsAt: string | null, durationMinutes: number, nowMs = Date.now()): number {
+  if (!endsAt) return durationMinutes * 60;
+  const endMs = Date.parse(endsAt);
+  if (Number.isNaN(endMs)) return durationMinutes * 60;
+  return Math.max(0, Math.ceil((endMs - nowMs) / 1000));
+}

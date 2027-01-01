@@ -9,7 +9,6 @@ import { Value } from "typebox/value";
 import { browserAudioService, microphoneError } from "../services/browser-audio-service";
 import { formatRoleLabel } from "@/features/interview-session/domain/models";
 import { useAppStore } from "@/features/app-shell/model/app-store";
-import { useInterviewStore } from "@/features/interview-session/model/interview-store";
 import { useCopy } from "@/shared/i18n/use-copy";
 import { Button } from "@/shared/ui/button";
 import { Panel } from "@/shared/ui/panel";
@@ -97,7 +96,6 @@ function DeviceCheckContent() {
       return;
     }
     void browserAudioService.stop();
-    useInterviewStore.getState().start({ ...config, interviewId }, interviewId);
     router.push(`/app/interviews/${interviewId}/live`);
   }
 

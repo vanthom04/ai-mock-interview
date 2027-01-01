@@ -46,7 +46,9 @@ const EnvSchema = Type.Object({
   // === AI ===
   // Để trống thì dùng adapter giả (không cho phép ở production)
   GEMINI_API_KEY: Type.String({ default: "" }),
-  GEMINI_MODEL: Type.String({ default: "gemini-3.6-flash" })
+  GEMINI_MODEL: Type.String({ default: "gemini-3.6-flash" }),
+  GEMINI_INTERVIEW_MODEL: Type.String({ default: "gemini-3.1-flash-lite" }),
+  GEMINI_INTERVIEW_FALLBACK_MODEL: Type.String({ default: "gemini-3.5-flash-lite" })
 })
 
 // Pipeline tường minh: áp default -> ép kiểu chuỗi -> bỏ biến thừa -> kiểm tra.

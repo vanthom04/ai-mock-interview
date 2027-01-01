@@ -14,6 +14,13 @@ const deadline = sql`${interviewSessions.startedAt} + ${interviewSessions.durati
 const expired = sql`${deadline} + ${ANSWER_GRACE_SECONDS} * interval '1 second' < statement_timestamp()`
 const tooLateForQuestion = sql`${deadline} < statement_timestamp() + ${MIN_QUESTION_SECONDS} * interval '1 second'`
 const databaseTime = sql`statement_timestamp()`.mapWith(interviewTurns.askedAt)
+const returnedSessionState = {
+  status: interviewSessions.status,
+  version: interviewSessions.version,
+  startedAt: interviewSessions.startedAt,
+  endedAt: interviewSessions.endedAt,
+  endReason: interviewSessions.endReason
+}
 
 export const createInterviewRepository = (database: typeof db) => {
   type Transaction = Parameters<Parameters<typeof database.transaction>[0]>[0]
@@ -41,8 +48,8 @@ export const createInterviewRepository = (database: typeof db) => {
           phase === "answer" ? sql`not (${expired})` : undefined
         )
       )
-      .returning({ status: interviewSessions.status })
-    return updated?.status
+      .returning(returnedSessionState)
+    return updated
   }
 
   const interruptPending = (tx: Transaction, sessionIds: string[]) =>
@@ -153,26 +160,28 @@ export const createInterviewRepository = (database: typeof db) => {
               inArray(interviewSessions.status, ["DRAFT", "READY"])
             )
           )
-          .returning({ id: interviewSessions.id })
+          .returning(returnedSessionState)
         if (!started) return false
-        await tx
+        const [firstTurn] = await tx
           .insert(interviewTurns)
           .values({ ...turn, sessionId: session.id, askedAt: sql`now()` })
-        return true
+          .returning()
+        if (!firstTurn) throw new Error("Insert first interview turn returned no row")
+        return { session: started, turn: firstTurn }
       })
     },
 
     saveAnswer(session: SessionVersion, turnId: string, answerText: string) {
       return database.transaction(async (tx) => {
-        const status = await advance(tx, session, "answer")
-        if (!status) return false
+        const advanced = await advance(tx, session, "answer")
+        if (!advanced) return null
         const [saved] = await tx
           .update(interviewTurns)
           .set({
             answerText,
             status: "ANSWERED",
             answeredAt: sql`now()`,
-            nextAction: status === "COMPLETING" ? "END" : null
+            nextAction: advanced.status === "COMPLETING" ? "END" : null
           })
           .where(
             and(
@@ -181,9 +190,9 @@ export const createInterviewRepository = (database: typeof db) => {
               eq(interviewTurns.status, "AWAITING_ANSWER")
             )
           )
-          .returning({ id: interviewTurns.id })
-        if (!saved) tx.rollback()
-        return true
+          .returning()
+        if (!saved) throw new Error("Update interview turn returned no row")
+        return { session: advanced, turn: saved }
       })
     },
 
@@ -194,20 +203,26 @@ export const createInterviewRepository = (database: typeof db) => {
       next: NewTurn | null
     ) {
       return database.transaction(async (tx) => {
-        const status = await advance(tx, session, next ? "next" : "last")
-        if (!status) return
-        const pending = status === "IN_PROGRESS" ? next : null
-        await tx
+        const advanced = await advance(tx, session, next ? "next" : "last")
+        if (!advanced) return null
+        const pending = advanced.status === "IN_PROGRESS" ? next : null
+        const [updatedTurn] = await tx
           .update(interviewTurns)
           .set({
             quickEvaluation,
             nextAction: !pending ? "END" : pending.kind === "FOLLOW_UP" ? "FOLLOW_UP" : "NEXT_TOPIC"
           })
           .where(and(eq(interviewTurns.id, turnId), eq(interviewTurns.sessionId, session.id)))
+          .returning()
+        if (!updatedTurn) throw new Error("Update interview turn returned no row")
+        let nextTurn: typeof interviewTurns.$inferSelect | undefined
         if (pending)
-          await tx
+          [nextTurn] = await tx
             .insert(interviewTurns)
             .values({ ...pending, sessionId: session.id, askedAt: sql`now()` })
+            .returning()
+        if (pending && !nextTurn) throw new Error("Insert next interview turn returned no row")
+        return { session: advanced, turn: updatedTurn, nextTurn }
       })
     },
 

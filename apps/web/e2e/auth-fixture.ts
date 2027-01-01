@@ -19,6 +19,33 @@ export async function installOfflineAuth(page: Page) {
   const cvId = "11111111-1111-4111-8111-111111111111";
   const jdId = "22222222-2222-4222-8222-222222222222";
   const interviewId = "33333333-3333-4333-8333-333333333333";
+  const turn1Id = "44444444-4444-4444-8444-444444444444";
+  const turn2Id = "55555555-5555-4555-8555-555555555555";
+  let interviewState: {
+    id: string;
+    status: "DRAFT" | "READY" | "IN_PROGRESS" | "COMPLETING" | "COMPLETED" | "FAILED" | "CANCELLED";
+    role: string;
+    level: string;
+    interviewType: string;
+    durationMinutes: number;
+    maxQuestions: number;
+    language: string;
+    startedAt: string | null;
+    endsAt: string | null;
+    endedAt: string | null;
+    endReason: "USER_STOPPED" | "TIME_LIMIT" | "MAX_QUESTIONS" | "SYSTEM_ERROR" | null;
+    turns: Array<{
+      id: string;
+      sequenceNo: number;
+      mainQuestionNo: number;
+      kind: "MAIN" | "FOLLOW_UP";
+      status: "AWAITING_ANSWER" | "ANSWERED" | "SILENT" | "INTERRUPTED";
+      questionText: string;
+      answerText: string | null;
+      askedAt: string;
+      answeredAt: string | null;
+    }>;
+  } | null = null;
   const cvs: Array<{
     id: string;
     originalFileName: string;
@@ -103,27 +130,126 @@ export async function installOfflineAuth(page: Page) {
     }
     if (path === "/api/v1/interviews" && method === "POST") {
       const body = route.request().postDataJSON() as Record<string, unknown>;
+      const now = new Date().toISOString();
+      interviewState = {
+        id: interviewId,
+        status: "READY",
+        role: String(body.role ?? "BACKEND"),
+        level: String(body.level ?? "JUNIOR"),
+        interviewType: String(body.interviewType ?? "MIXED"),
+        durationMinutes: Number(body.durationMinutes ?? 30),
+        maxQuestions: 8,
+        language: String(body.language ?? "vi"),
+        startedAt: null,
+        endsAt: null,
+        endedAt: null,
+        endReason: null,
+        turns: [],
+      };
       return route.fulfill({
         status: 201,
         json: {
           data: {
-            id: interviewId,
-            status: "READY",
+            id: interviewState.id,
+            status: interviewState.status,
             version: 1,
-            cvId: body.cvId ?? cvId,
-            jdId: body.jdId ?? null,
-            role: body.role ?? "BACKEND",
-            level: body.level ?? "JUNIOR",
-            interviewType: body.interviewType ?? "MIXED",
-            durationMinutes: body.durationMinutes ?? 30,
-            language: body.language ?? "vi",
+            cvId: String(body.cvId ?? cvId),
+            jdId: body.jdId ? String(body.jdId) : null,
+            role: interviewState.role,
+            level: interviewState.level,
+            interviewType: interviewState.interviewType,
+            durationMinutes: interviewState.durationMinutes,
+            language: interviewState.language,
             storeAudio: false,
-            createdAt: new Date().toISOString(),
+            createdAt: now,
           },
           error: null,
           meta,
         },
       });
+    }
+    if (path === `/api/v1/interviews/${interviewId}` && method === "GET") {
+      if (!interviewState) {
+        return route.fulfill({ status: 404, json: { data: null, error: { code: "NOT_FOUND", message: "Interview not found" }, meta } });
+      }
+      return route.fulfill({ json: { data: interviewState, error: null, meta } });
+    }
+    if (path === `/api/v1/interviews/${interviewId}/start` && method === "POST") {
+      if (!interviewState) {
+        return route.fulfill({ status: 404, json: { data: null, error: { code: "NOT_FOUND", message: "Interview not found" }, meta } });
+      }
+      const now = Date.now();
+      const startedAt = new Date(now).toISOString();
+      const endsAt = new Date(now + interviewState.durationMinutes * 60_000).toISOString();
+      interviewState = {
+        ...interviewState,
+        status: "IN_PROGRESS",
+        startedAt,
+        endsAt,
+        turns: [
+          {
+            id: turn1Id,
+            sequenceNo: 1,
+            mainQuestionNo: 1,
+            kind: "MAIN",
+            status: "AWAITING_ANSWER",
+            questionText: `Hãy chia sẻ kinh nghiệm thực tế của bạn ở vị trí ${interviewState.role}.`,
+            answerText: null,
+            askedAt: startedAt,
+            answeredAt: null,
+          },
+        ],
+      };
+      return route.fulfill({ json: { data: interviewState, error: null, meta } });
+    }
+    const answerMatch = path.match(/^\/api\/v1\/interviews\/([^/]+)\/turns\/([^/]+)\/answer$/);
+    if (answerMatch && answerMatch[1] === interviewId && method === "POST") {
+      if (!interviewState) {
+        return route.fulfill({ status: 404, json: { data: null, error: { code: "NOT_FOUND", message: "Interview not found" }, meta } });
+      }
+      const body = route.request().postDataJSON() as { answerText: string };
+      const now = new Date().toISOString();
+      const answeredTurn = interviewState.turns.find((t) => t.id === answerMatch[2]);
+      if (answeredTurn) {
+        answeredTurn.status = "ANSWERED";
+        answeredTurn.answerText = body.answerText;
+        answeredTurn.answeredAt = now;
+      }
+      const nextTurn = {
+        id: turn2Id,
+        sequenceNo: interviewState.turns.length + 1,
+        mainQuestionNo: interviewState.turns.length + 1,
+        kind: "MAIN" as const,
+        status: "AWAITING_ANSWER" as const,
+        questionText: "Bạn đã đo lường hiệu quả của giải pháp đó như thế nào?",
+        answerText: null,
+        askedAt: now,
+        answeredAt: null,
+      };
+      interviewState = {
+        ...interviewState,
+        turns: [...interviewState.turns, nextTurn],
+      };
+      return route.fulfill({ json: { data: interviewState, error: null, meta } });
+    }
+    if (path === `/api/v1/interviews/${interviewId}/next-question` && method === "POST") {
+      if (!interviewState) {
+        return route.fulfill({ status: 404, json: { data: null, error: { code: "NOT_FOUND", message: "Interview not found" }, meta } });
+      }
+      return route.fulfill({ json: { data: interviewState, error: null, meta } });
+    }
+    if (path === `/api/v1/interviews/${interviewId}/finish` && method === "POST") {
+      if (!interviewState) {
+        return route.fulfill({ status: 404, json: { data: null, error: { code: "NOT_FOUND", message: "Interview not found" }, meta } });
+      }
+      const endedAt = new Date().toISOString();
+      interviewState = {
+        ...interviewState,
+        status: "COMPLETING",
+        endedAt,
+        endReason: "USER_STOPPED",
+      };
+      return route.fulfill({ json: { data: interviewState, error: null, meta } });
     }
     return route.fulfill({ status: 404, json: { data: null, error: { code: "NOT_FOUND", message: `Unhandled ${method} ${path}` }, meta } });
   });
