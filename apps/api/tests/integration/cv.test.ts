@@ -138,7 +138,7 @@ describe("/api/v1/cvs", () => {
           expect.objectContaining({
             rawText: expect.stringContaining("Backend developer"),
             profile: {
-              skills: [],
+              skills: [expect.objectContaining({ name: "TypeScript" })],
               projects: [],
               experience: [],
               education: [],

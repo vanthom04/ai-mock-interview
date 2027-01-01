@@ -90,7 +90,7 @@ Rubric v1 dùng trọng số `RUBRIC_V1`. Behavioral bỏ kiến thức chuyên 
 - Khi phân tích CV, hệ thống chỉ giữ kỹ năng, kinh nghiệm, dự án và học vấn có `evidence` trích nguyên văn từ CV sau khi chuẩn hóa Unicode và khoảng trắng.
 - `GET /api/v1/cvs?limit=20&cursor=…` trả mảng `data` gồm thông tin file và trạng thái của người dùng, mới nhất trước (theo `createdAt`, rồi `id` giảm dần). Không trả văn bản gốc, hồ sơ hay khóa lưu trữ. Bỏ `cursor` ở trang đầu, dùng `meta.nextCursor` cho trang tiếp theo đến khi nhận `null`. Mặc định 20 mục, cho phép 1–50.
 - `GET /api/v1/cvs/:cvId/download` trả `data.url` và `data.expiresIn` bằng 300 giây. Giữ kín URL vì ai có liên kết đều có thể tải trong thời hạn này. Trả `404` nếu CV không tồn tại hoặc thuộc người khác, `502` nếu ký URL thất bại.
-- `GET /api/v1/cvs/:cvId`: trạng thái và `profile`. `parseErrorCode` là `UNSUPPORTED_SCAN` hoặc `CV_PARSE_FAILED`.
+- `GET /api/v1/cvs/:cvId`: trạng thái và `profile`. `parseErrorCode` là `UNSUPPORTED_SCAN`, `CV_NO_CONTENT` (không có kỹ năng, kinh nghiệm, dự án, học vấn nào) hoặc `CV_PARSE_FAILED`.
 - `DELETE /api/v1/cvs/:cvId`: `204`. `409 CONFLICT` nếu CV còn gắn với phiên `DRAFT`, `READY` hoặc `IN_PROGRESS`. Có thể xóa khi phiên đã sang `COMPLETING`.
 
 `healthz` trả `{ status: "ok", database: "up" }`, hoặc `{ status: "degraded", database: "down" }` khi không ping được DB (vẫn là HTTP 200).

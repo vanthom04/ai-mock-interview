@@ -180,6 +180,7 @@ export function SetupWizard() {
 
   function cvParseErrorMessage(parseErrorCode: string | null) {
     if (parseErrorCode === "UNSUPPORTED_SCAN") return t("cvErrorScan");
+    if (parseErrorCode === "CV_NO_CONTENT") return t("cvErrorNoContent");
     return t("cvErrorParse");
   }
 
