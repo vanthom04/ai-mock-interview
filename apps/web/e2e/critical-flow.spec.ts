@@ -139,8 +139,7 @@ test("candidate can sign in, configure and finish an interview", async ({ page }
   const leaveDialog = page.getByRole("dialog");
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(leaveDialog.getByRole("heading", { name: "Rời khỏi phòng phỏng vấn?" })).toBeVisible();
-  await expect(leaveDialog.getByText(/trạng thái Đã gián đoạn/)).toBeVisible();
-  await expect(leaveDialog.getByText(/sẽ mất khi tải lại trang/)).toBeVisible();
+  await expect(leaveDialog.getByText(/Phiên phỏng vấn sẽ kết thúc và lưu lại các câu trả lời đã gửi/)).toBeVisible();
   await expect(leaveDialog.getByRole("button", { name: "Ở lại phòng" })).toBeVisible();
   await expect(leaveDialog.getByRole("button", { name: "Lưu và rời phòng" })).toBeVisible();
   await expect(leaveDialog.getByRole("button", { name: "Kết thúc & xem báo cáo" })).toHaveCount(0);

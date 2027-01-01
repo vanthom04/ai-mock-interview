@@ -457,16 +457,6 @@ export function InterviewRoom() {
 
   async function finish(status: "completed" | "interrupted") {
     if (!session || finishing) return;
-    if (status === "interrupted") {
-      // Rời phòng không gọi /finish để không ghi nhầm USER_STOPPED; người dùng có thể mở lại URL để tiếp tục.
-      const summary = useInterviewStore.getState().toSummary("interrupted");
-      if (summary) useAppStore.getState().addSession(summary);
-      setExitIntent(null);
-      await closeMic();
-      router.replace("/app");
-      return;
-    }
-
     setFinishing(true);
     const controller = new AbortController();
     requestAbortRef.current?.abort();
@@ -476,6 +466,13 @@ export function InterviewRoom() {
       const ended = await finishInterview(sessionId, controller.signal);
       if (controller.signal.aborted) return;
       setExitIntent(null);
+      if (status === "interrupted") {
+        useInterviewStore.getState().syncFromServer(ended);
+        const summary = useInterviewStore.getState().toSummary("interrupted");
+        if (summary) useAppStore.getState().addSession(summary);
+        router.replace("/app");
+        return;
+      }
       handleServerState(ended);
     } catch (error) {
       if (controller.signal.aborted) return;

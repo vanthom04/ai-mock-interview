@@ -175,6 +175,36 @@ describe("phiên phỏng vấn text", () => {
     expect(mocks.planInterview).toHaveBeenCalledTimes(2)
   })
 
+  it("prewarm không gọi AI khi người dùng đang có phiên chạy", async () => {
+    mocks.find.mockResolvedValue(ready())
+    mocks.hasActive.mockResolvedValue(true)
+    const created = await call("POST", "/api/v1/interviews", {
+      cvId: "44444444-4444-4444-8444-444444444444",
+      role: "BACKEND", level: "FRESHER", interviewType: "TECHNICAL",
+      durationMinutes: 30, language: "vi"
+    })
+    expect(created.statusCode).toBe(201)
+    await vi.waitFor(() => {
+      expect(mocks.hasActive).toHaveBeenCalledOnce()
+    })
+    expect(mocks.planInterview).not.toHaveBeenCalled()
+  })
+
+  it("prewarm không gọi AI khi đã hết hạn mức phiên trong ngày", async () => {
+    mocks.find.mockResolvedValue(ready())
+    mocks.countStartedSince.mockResolvedValue(3)
+    const created = await call("POST", "/api/v1/interviews", {
+      cvId: "44444444-4444-4444-8444-444444444444",
+      role: "BACKEND", level: "FRESHER", interviewType: "TECHNICAL",
+      durationMinutes: 30, language: "vi"
+    })
+    expect(created.statusCode).toBe(201)
+    await vi.waitFor(() => {
+      expect(mocks.countStartedSince).toHaveBeenCalledOnce()
+    })
+    expect(mocks.planInterview).not.toHaveBeenCalled()
+  })
+
   it("GET trả trạng thái phiên, không lộ đánh giá nhanh", async () => {
     const res = await call("GET", base)
 
