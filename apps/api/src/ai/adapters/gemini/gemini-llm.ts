@@ -79,6 +79,8 @@ const ResponseSchema = Type.Object({
 export interface GeminiOptions {
   apiKey: string
   model: string
+  interviewModel?: string
+  interviewFallbackModel?: string
   fetchFn?: typeof fetch
 }
 
@@ -90,12 +92,12 @@ const parseJson = (text: string): unknown => {
   }
 }
 
-export const createGeminiLlm = ({ apiKey, model, fetchFn = fetch }: GeminiOptions): LlmPort => {
-  const call = async (body: object, signal: AbortSignal, canRetry: boolean) => {
+export const createGeminiLlm = ({ apiKey, model, interviewModel, interviewFallbackModel, fetchFn = fetch }: GeminiOptions): LlmPort => {
+  const call = async (body: object, signal: AbortSignal, canRetry: boolean, selectedModel: string) => {
     let response: Response
     let payload: unknown
     try {
-      response = await fetchFn(`${BASE_URL}/${model}:generateContent`, {
+      response = await fetchFn(`${BASE_URL}/${selectedModel}:generateContent`, {
         method: "POST",
         headers: {
           "content-type": "application/json",
@@ -109,7 +111,7 @@ export const createGeminiLlm = ({ apiKey, model, fetchFn = fetch }: GeminiOption
       if (signal.aborted || (error instanceof Error && error.name === "TimeoutError")) {
         throw new AiProviderTimeoutError()
       }
-      if (canRetry) return undefined
+      if (canRetry) return { retry: true, transient: false } as const
       throw new BadGatewayError("Gemini")
     }
 
@@ -117,7 +119,8 @@ export const createGeminiLlm = ({ apiKey, model, fetchFn = fetch }: GeminiOption
     if (signal.aborted) throw new AiProviderTimeoutError()
     if (!response.ok) {
       await response.body?.cancel()
-      if (canRetry && (response.status === 429 || response.status >= 500)) return undefined
+      if (canRetry && (response.status === 429 || response.status >= 500))
+        return { retry: true, transient: response.status === 429 || response.status === 503 } as const
       throw new BadGatewayError(`Gemini HTTP ${response.status}`)
     }
     return Value.Check(ResponseSchema, payload) ? payload : null
@@ -130,7 +133,9 @@ export const createGeminiLlm = ({ apiKey, model, fetchFn = fetch }: GeminiOption
     document: string,
     timeoutMs: number,
     onUsage?: UsageListener,
-    validate?: (value: Static<T>, last: boolean) => boolean
+    validate?: (value: Static<T>, last: boolean) => boolean,
+    preferredModel = model,
+    fallbackModel?: string
   ): Promise<LlmResult<Static<T>>> => {
     const signal = AbortSignal.timeout(timeoutMs)
     const parts = [
@@ -138,12 +143,15 @@ export const createGeminiLlm = ({ apiKey, model, fetchFn = fetch }: GeminiOption
         text: `<document>\n${document.replace(/<(?=\/?document\b)/gi, "&lt;")}\n</document>`
       }
     ]
+    let useFallback = false
 
     for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt += 1) {
       if (signal.aborted) throw new AiProviderTimeoutError()
       let outcome: AiAttempt["outcome"] = "ERROR"
-      let response: Static<typeof ResponseSchema> | null | undefined
+      let response: Awaited<ReturnType<typeof call>> | undefined
       const startedAt = performance.now()
+      let retryWaitMs = 0
+      const selectedModel = attempt === MAX_ATTEMPTS && fallbackModel && useFallback ? fallbackModel : preferredModel
       try {
         response = await call(
           {
@@ -152,9 +160,18 @@ export const createGeminiLlm = ({ apiKey, model, fetchFn = fetch }: GeminiOption
             generationConfig: { responseMimeType: "application/json", responseJsonSchema: schema }
           },
           signal,
-          attempt < MAX_ATTEMPTS
+          attempt < MAX_ATTEMPTS,
+          selectedModel
         )
-        if (response === undefined) continue
+        if (response && "retry" in response) {
+          useFallback = response.transient
+          if (response.transient && attempt < MAX_ATTEMPTS) {
+            const waitStartedAt = performance.now()
+            await new Promise<void>((resolve) => setTimeout(resolve, 300 + Math.floor(Math.random() * 301)))
+            retryWaitMs = performance.now() - waitStartedAt
+          }
+          continue
+        }
         outcome = "INVALID_OUTPUT"
         if (!response) continue
 
@@ -173,7 +190,7 @@ export const createGeminiLlm = ({ apiKey, model, fetchFn = fetch }: GeminiOption
             continue
           }
           outcome = "OK"
-          return { data, modelId: response.modelVersion ?? model, promptVersion }
+          return { data, modelId: response.modelVersion ?? selectedModel, promptVersion }
         }
 
         const problems = Value.Errors(schema, data)
@@ -187,10 +204,10 @@ export const createGeminiLlm = ({ apiKey, model, fetchFn = fetch }: GeminiOption
       } finally {
         onUsage?.({
           provider: "gemini",
-          modelId: response?.modelVersion ?? model,
-          latencyMs: Math.round(performance.now() - startedAt),
+          modelId: response && "modelVersion" in response ? response.modelVersion ?? selectedModel : selectedModel,
+          latencyMs: Math.round(performance.now() - startedAt - retryWaitMs),
           outcome,
-          ...readTokenCounts(response?.usageMetadata)
+          ...readTokenCounts(response && "usageMetadata" in response ? response.usageMetadata : undefined)
         })
       }
     }
@@ -237,7 +254,10 @@ export const createGeminiLlm = ({ apiKey, model, fetchFn = fetch }: GeminiOption
         PLAN_PROMPT_VERSION,
         JSON.stringify(context),
         25_000,
-        onUsage
+        onUsage,
+        undefined,
+        interviewModel ?? model,
+        interviewFallbackModel
       ),
     interviewerMove: (context, onUsage) =>
       generate(
@@ -246,7 +266,10 @@ export const createGeminiLlm = ({ apiKey, model, fetchFn = fetch }: GeminiOption
         MOVE_PROMPT_VERSION,
         JSON.stringify(context),
         INTERVIEW_TIMEOUT_MS,
-        onUsage
+        onUsage,
+        undefined,
+        interviewModel ?? model,
+        interviewFallbackModel
       )
   }
 }

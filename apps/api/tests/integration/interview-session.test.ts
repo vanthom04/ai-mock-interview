@@ -7,6 +7,7 @@ import { signTestToken } from "../helpers/jwt.js"
 
 const mocks = vi.hoisted(() => ({
   planInterview: vi.fn(),
+  enqueueReport: vi.fn(),
   find: vi.fn(),
   closeExpired: vi.fn(),
   hasActive: vi.fn(),
@@ -14,6 +15,7 @@ const mocks = vi.hoisted(() => ({
   countStartedSince: vi.fn(),
   start: vi.fn(),
   saveAnswer: vi.fn(),
+  create: vi.fn(),
   end: vi.fn(),
   findProfile: vi.fn(),
   findCv: vi.fn(),
@@ -21,12 +23,21 @@ const mocks = vi.hoisted(() => ({
 }))
 
 vi.mock("@/jobs/job-queue", () => ({ createJobQueue: () => vi.fn() }))
+vi.mock("@/modules/evaluation/report-service", () => ({
+  createReportService: () => ({
+    enqueue: mocks.enqueueReport,
+    recover: vi.fn().mockResolvedValue(undefined),
+    get: vi.fn(),
+    retry: vi.fn()
+  })
+}))
 vi.mock("@/ai/create-llm", () => ({
   createLlm: () => ({ ...createFakeLlm(), planInterview: mocks.planInterview })
 }))
 
 vi.mock("@/modules/interview/interview-repository", () => ({
   createInterviewRepository: () => ({
+    create: mocks.create,
     find: mocks.find,
     closeExpired: mocks.closeExpired,
     hasActive: mocks.hasActive,
@@ -110,8 +121,14 @@ describe("phiên phỏng vấn text", () => {
     mocks.find.mockResolvedValue(found())
     mocks.countStartedSince.mockResolvedValue(0)
     mocks.closeExpired.mockResolvedValue([])
-    mocks.start.mockResolvedValue(true)
-    mocks.saveAnswer.mockResolvedValue(true)
+    mocks.start.mockResolvedValue({
+      session: session({ status: "IN_PROGRESS", version: 4 }), turn
+    })
+    mocks.saveAnswer.mockImplementation(async (_session, _turnId, answerText: string) => ({
+      session: session({ version: 4 }),
+      turn: { ...turn, status: "ANSWERED", answerText, answeredAt: new Date() }
+    }))
+    mocks.create.mockResolvedValue({ id: sessionId, version: 1, createdAt: new Date() })
     mocks.end.mockResolvedValue(true)
   })
 
@@ -126,6 +143,37 @@ describe("phiên phỏng vấn text", () => {
   }
   const answer = (answerText = "Tôi đã dùng index để tăng tốc truy vấn.") =>
     call("POST", `${base}/turns/${turnId}/answer`, { answerText })
+
+  it("chuẩn bị plan nền sau khi tạo phiên READY và dùng lại khi start", async () => {
+    mocks.find.mockResolvedValue(ready())
+    const created = await call("POST", "/api/v1/interviews", {
+      cvId: "44444444-4444-4444-8444-444444444444",
+      role: "BACKEND", level: "FRESHER", interviewType: "TECHNICAL",
+      durationMinutes: 30, language: "vi"
+    })
+    expect(created.statusCode).toBe(201)
+    await vi.waitFor(() => {
+      expect(mocks.planInterview).toHaveBeenCalledOnce()
+    })
+    expect((await call("POST", `${base}/start`)).statusCode).toBe(200)
+    expect(mocks.planInterview).toHaveBeenCalledOnce()
+  })
+
+  it("thử tạo plan lại ở start nếu prewarm thất bại", async () => {
+    mocks.find.mockResolvedValue(ready())
+    mocks.planInterview.mockRejectedValueOnce(new Error("temporary AI failure"))
+    const created = await call("POST", "/api/v1/interviews", {
+      cvId: "44444444-4444-4444-8444-444444444444",
+      role: "BACKEND", level: "FRESHER", interviewType: "TECHNICAL",
+      durationMinutes: 30, language: "vi"
+    })
+    expect(created.statusCode).toBe(201)
+    await vi.waitFor(() => {
+      expect(mocks.planInterview).toHaveBeenCalledOnce()
+    })
+    expect((await call("POST", `${base}/start`)).statusCode).toBe(200)
+    expect(mocks.planInterview).toHaveBeenCalledTimes(2)
+  })
 
   it("GET trả trạng thái phiên, không lộ đánh giá nhanh", async () => {
     const res = await call("GET", base)
@@ -239,6 +287,46 @@ describe("phiên phỏng vấn text", () => {
   })
 
   describe("answer", () => {
+    it("đưa báo cáo vào hàng đợi khi saveAnswer tự đóng phiên vì hết giờ", async () => {
+      mocks.saveAnswer.mockResolvedValue({
+        session: session({ status: "COMPLETING", version: 4, endedAt: new Date(), endReason: "TIME_LIMIT" }),
+        turn: { ...turn, status: "ANSWERED", answerText: "ngắn", answeredAt: new Date() }
+      })
+      const response = await answer("ngắn")
+      expect(response.statusCode).toBe(200)
+      expect(response.json().data.status).toBe("COMPLETING")
+      expect(mocks.enqueueReport).toHaveBeenCalledWith(expect.objectContaining({ id: sessionId, version: 4 }))
+      expect(mocks.saveNext).not.toHaveBeenCalled()
+    })
+
+    it("đưa báo cáo vào hàng đợi khi saveNext đóng phiên do đủ câu", async () => {
+      mocks.find.mockResolvedValue(found({ version: 4 }, [
+        { ...turn, status: "ANSWERED", answerText: "ngắn", answeredAt: new Date() }
+      ]))
+      mocks.saveNext.mockResolvedValue({
+        session: session({ status: "COMPLETING", version: 5, endedAt: new Date(), endReason: "QUESTION_LIMIT" }),
+        turn: { ...turn, status: "ANSWERED", answerText: "ngắn", answeredAt: new Date() },
+        nextTurn: undefined
+      })
+      const response = await call("POST", `${base}/next-question`)
+      expect(response.statusCode).toBe(200)
+      expect(response.json().data.status).toBe("COMPLETING")
+      expect(mocks.enqueueReport).toHaveBeenCalledWith(expect.objectContaining({ id: sessionId, version: 5 }))
+    })
+
+    it("dùng dữ liệu update trả về, không đọc lại phiên/hồ sơ ba lần", async () => {
+      const answeredTurn = { ...turn, status: "ANSWERED", answerText: "ngắn", answeredAt: new Date() }
+      const nextTurn = { ...turn, id: "77777777-7777-4777-8777-777777777777", sequenceNo: 2, status: "AWAITING_ANSWER" }
+      mocks.saveNext.mockResolvedValue({
+        session: session({ version: 5 }), turn: answeredTurn, nextTurn
+      })
+      const response = await answer("ngắn")
+      expect(response.statusCode).toBe(200)
+      expect(mocks.find).toHaveBeenCalledTimes(1)
+      expect(mocks.findProfile).toHaveBeenCalledTimes(1)
+      expect(response.json().data.turns).toHaveLength(2)
+    })
+
     it("lưu câu trả lời và câu hỏi tiếp theo", async () => {
       mocks.find
         .mockResolvedValueOnce(found())

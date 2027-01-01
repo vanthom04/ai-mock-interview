@@ -116,12 +116,15 @@ export const createInterviewSessionService = ({
   enqueueReport,
   logError
 }: SessionDependencies) => {
+  const preparedPlans = new Map<string, Promise<LlmResult<InterviewPlan> | undefined>>()
+  const prewarmCounts = new Map<string, number>()
+  let prewarmDay = ""
   const closeExpired = async (userId: string) => {
     const closed = await repository.closeExpired(userId)
     closed.forEach(enqueueReport)
   }
-  const load = async (userId: string, sessionId: string): Promise<StoredSession> => {
-    if ((await profileRepository.findByUserId(userId)) === undefined) {
+  const load = async (userId: string, sessionId: string, checkProfile = true): Promise<StoredSession> => {
+    if (checkProfile && (await profileRepository.findByUserId(userId)) === undefined) {
       throw new ProfileRequiredError()
     }
     const stored = await repository.find(sessionId, userId)
@@ -141,7 +144,7 @@ export const createInterviewSessionService = ({
     return stored
   }
 
-  const reload = async (userId: string, sessionId: string) => toState(await load(userId, sessionId))
+  const reload = async (userId: string, sessionId: string) => toState(await load(userId, sessionId, false))
 
   const contextOf = (session: Session, snapshot: ContextSnapshot) => ({
     role: session.role,
@@ -232,17 +235,56 @@ export const createInterviewSessionService = ({
       ? await propose(session, session.contextSnapshot as unknown as ContextSnapshot, turns, topics)
       : undefined
     const planned = enoughTime ? decideNextTurn(result?.data, turns, session, topics) : null
-    await repository.saveNext(
+    const saved = await repository.saveNext(
       session,
       last.id,
       result?.data.quickEvaluation ?? null,
       planned ? toTurnRow(planned, last.sequenceNo + 1, result) : null
     )
-    return reload(userId, session.id)
+    if (!saved) return reload(userId, session.id)
+    const nextSession = { ...session, ...saved.session }
+    if (nextSession.status === "COMPLETING") enqueueReport(nextSession)
+    return toState({
+      ...stored,
+      session: nextSession,
+      turns: [
+        ...turns.map((turn) => turn.id === saved.turn.id ? saved.turn : turn),
+        ...(saved.nextTurn ? [saved.nextTurn] : [])
+      ]
+    })
   }
 
   return {
-    get: reload,
+    get: async (userId: string, sessionId: string) => toState(await load(userId, sessionId)),
+
+    async prewarm(userId: string, sessionId: string) {
+      if (preparedPlans.has(sessionId) || preparedPlans.size >= 100) return
+      const day = startOfLocalDay(new Date()).toISOString()
+      if (prewarmDay !== day) {
+        prewarmDay = day
+        prewarmCounts.clear()
+      }
+      const count = prewarmCounts.get(userId) ?? 0
+      if (count >= env.MAX_SESSIONS_PER_DAY) return
+      prewarmCounts.set(userId, count + 1)
+      const prepared = (async () => {
+        try {
+          const stored = await load(userId, sessionId)
+          if (stored.session.status !== "READY") return undefined
+          const snapshot = await takeSnapshot(userId, stored.session)
+          return await createPlan(stored.session, snapshot)
+        } catch {
+          logError("Không chuẩn bị được kế hoạch phỏng vấn", { sessionId })
+          return undefined
+        }
+      })()
+      preparedPlans.set(sessionId, prepared)
+      // Completed plans are useful until start; memory stays bounded if users abandon setup.
+      setTimeout(() => {
+        if (preparedPlans.get(sessionId) === prepared) preparedPlans.delete(sessionId)
+      }, 30 * 60_000).unref()
+      await prepared
+    },
 
     async nextQuestion(userId: string, sessionId: string) {
       const stored = await load(userId, sessionId)
@@ -271,7 +313,9 @@ export const createInterviewSessionService = ({
         )
       }
 
-      const result = await createPlan(session, snapshot)
+      const prepared = preparedPlans.get(sessionId)
+      const result = (prepared ? await prepared : undefined) ?? (await createPlan(session, snapshot))
+      preparedPlans.delete(sessionId)
       const plan = result?.data ?? samplePlan(session.interviewType, session.language)
       const first = plan.topics[0]
       if (!first) throw new SessionInvalidStateError()
@@ -290,13 +334,13 @@ export const createInterviewSessionService = ({
           toTurnRow(planned, 1, result)
         )
         if (!started) throw new SessionInvalidStateError()
+        return toState({ ...stored, session: { ...session, ...started.session }, turns: [started.turn] })
       } catch (error) {
         if (isUniqueViolation(error)) {
           throw new ConflictError("Another interview is in progress")
         }
         throw error
       }
-      return reload(userId, sessionId)
     },
 
     async answer(
@@ -316,12 +360,18 @@ export const createInterviewSessionService = ({
         throw new SessionInvalidStateError()
 
       const saved = await repository.saveAnswer(session, turnId, answerText)
-      const latest = await load(userId, sessionId)
       if (!saved) {
+        const latest = await load(userId, sessionId, false)
         if (latest.turns.some((item) => item.id === turnId && item.answerText === answerText))
           return toState(latest)
         throw new SessionInvalidStateError()
       }
+      const latest = {
+        ...stored,
+        session: { ...session, ...saved.session },
+        turns: turns.map((item) => item.id === turnId ? saved.turn : item)
+      }
+      if (latest.session.status === "COMPLETING") enqueueReport(latest.session)
       if (latest.session.version !== session.version + 1) return toState(latest)
       return generateNext(userId, latest)
     },

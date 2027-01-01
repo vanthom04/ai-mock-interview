@@ -1,90 +1,108 @@
 import { create } from "zustand";
-import type { InterviewConfig, InterviewSession, SessionSummary } from "../domain/models";
-import { mockQuestions } from "../domain/models";
+import type { InterviewState as ServerInterviewState } from "@mock-interview/contracts";
+import {
+  computeElapsedSeconds,
+  mapServerTurns,
+  type InterviewConfig,
+  type InterviewPhase,
+  type InterviewSession,
+  type SessionSummary,
+} from "../domain/models";
+import { pendingTurn } from "../services/interview-api";
 
-type InterviewState = {
+const TERMINAL_STATUSES = new Set(["COMPLETING", "COMPLETED", "FAILED", "CANCELLED"]);
+
+function derivePhase(state: ServerInterviewState): InterviewPhase {
+  if (TERMINAL_STATUSES.has(state.status)) return "ended";
+  if (state.status === "IN_PROGRESS") {
+    return pendingTurn(state) ? "awaitingUser" : "paused";
+  }
+  return "idle";
+}
+
+function buildConfigFromServer(state: ServerInterviewState, previous?: InterviewConfig): InterviewConfig {
+  return {
+    cv: previous?.cv ?? null,
+    jobDescription: previous?.jobDescription ?? "",
+    role: state.role,
+    level: state.level,
+    type: state.interviewType,
+    language: state.language,
+    duration: state.durationMinutes,
+    interviewId: state.id,
+  };
+}
+
+type InterviewStoreState = {
   session: InterviewSession | null;
-  start: (config: InterviewConfig, sessionId: string) => void;
-  setPhase: (phase: InterviewSession["phase"], error?: InterviewSession["error"]) => void;
+  syncFromServer: (state: ServerInterviewState, options?: { keepDraft?: boolean; nowMs?: number }) => void;
+  setPhase: (phase: InterviewPhase, error?: InterviewSession["error"], errorMessage?: string | null) => void;
   setPartialAnswer: (text: string) => void;
-  commitAnswer: (text: string) => boolean;
-  advanceQuestion: () => void;
   setTranscriptOpen: (open: boolean) => void;
   setMicEnabled: (enabled: boolean) => void;
   setAudioEnabled: (enabled: boolean) => void;
-  tick: () => void;
-  finish: (status: SessionSummary["status"]) => SessionSummary | null;
+  toSummary: (status: SessionSummary["status"]) => SessionSummary | null;
   clear: () => void;
 };
 
-export const useInterviewStore = create<InterviewState>((set, get) => ({
+export const useInterviewStore = create<InterviewStoreState>((set, get) => ({
   session: null,
-  start: (config, sessionId) => {
-    const question = mockQuestions(config.role, config.language)[0];
-    set({ session: {
-      id: sessionId,
-      config,
-      startedAt: new Date().toISOString(),
-      elapsedSeconds: 0,
-      phase: "aiSpeaking",
-      questionIndex: 0,
-      currentQuestion: question,
-      turns: [{ id: `${sessionId}-q-0`, speaker: "ai", text: question, createdAt: new Date().toISOString() }],
-      partialAnswer: "",
-      transcriptOpen: false,
-      micEnabled: false,
-      audioEnabled: true,
-      error: null,
-    } });
+  syncFromServer: (serverState, options) => {
+    const previous = get().session?.id === serverState.id ? get().session : null;
+    const activeTurn = pendingTurn(serverState);
+    const sameTurn = previous !== null && previous.activeTurnId === (activeTurn?.id ?? null);
+    const keepDraft = options?.keepDraft === true && sameTurn;
+    const currentQuestion = activeTurn?.questionText ?? serverState.turns.at(-1)?.questionText ?? "";
+    const phase = derivePhase(serverState);
+
+    set({
+      session: {
+        id: serverState.id,
+        config: buildConfigFromServer(serverState, previous?.config),
+        serverState,
+        startedAt: serverState.startedAt,
+        endsAt: serverState.endsAt,
+        elapsedSeconds: computeElapsedSeconds(serverState.startedAt, serverState.endedAt, options?.nowMs),
+        phase,
+        activeTurnId: activeTurn?.id ?? null,
+        currentQuestion,
+        turns: mapServerTurns(serverState),
+        partialAnswer: keepDraft ? previous.partialAnswer : "",
+        transcriptOpen: previous?.transcriptOpen ?? false,
+        micEnabled: phase === "ended" ? false : (previous?.micEnabled ?? false),
+        audioEnabled: previous?.audioEnabled ?? true,
+        error: null,
+        errorMessage: null,
+      },
+    });
   },
-  setPhase: (phase, error = null) => set((state) => state.session ? ({ session: { ...state.session, phase, error } }) : state),
-  setPartialAnswer: (text) => set((state) => state.session ? ({ session: { ...state.session, partialAnswer: text } }) : state),
-  commitAnswer: (text) => {
-    const session = get().session;
-    if (!session || session.phase !== "userSpeaking" || !text.trim()) return false;
-    set({ session: {
-      ...session,
-      phase: "committing",
-      partialAnswer: text.trim(),
-      turns: [...session.turns, { id: `${session.id}-a-${session.questionIndex}-${Date.now()}`, speaker: "user", text: text.trim(), createdAt: new Date().toISOString() }],
-    } });
-    return true;
-  },
-  advanceQuestion: () => {
-    const session = get().session;
-    if (!session) return;
-    const questions = mockQuestions(session.config.role, session.config.language);
-    const index = (session.questionIndex + 1) % questions.length;
-    const question = questions[index];
-    set({ session: {
-      ...session,
-      phase: "aiSpeaking",
-      questionIndex: index,
-      currentQuestion: question,
-      partialAnswer: "",
-      error: null,
-      turns: [...session.turns, { id: `${session.id}-q-${index}-${Date.now()}`, speaker: "ai", text: question, createdAt: new Date().toISOString() }],
-    } });
-  },
-  setTranscriptOpen: (transcriptOpen) => set((state) => state.session ? ({ session: { ...state.session, transcriptOpen } }) : state),
-  setMicEnabled: (micEnabled) => set((state) => state.session ? ({ session: { ...state.session, micEnabled } }) : state),
-  setAudioEnabled: (audioEnabled) => set((state) => state.session ? ({ session: { ...state.session, audioEnabled } }) : state),
-  tick: () => set((state) => state.session && state.session.phase !== "ended" ? ({ session: { ...state.session, elapsedSeconds: state.session.elapsedSeconds + 1 } }) : state),
-  finish: (status) => {
+  setPhase: (phase, error = null, errorMessage = null) =>
+    set((state) => (state.session ? { session: { ...state.session, phase, error, errorMessage } } : state)),
+  setPartialAnswer: (text) =>
+    set((state) => {
+      if (!state.session || state.session.partialAnswer === text) return state;
+      return { session: { ...state.session, partialAnswer: text } };
+    }),
+  setTranscriptOpen: (transcriptOpen) =>
+    set((state) => (state.session ? { session: { ...state.session, transcriptOpen } } : state)),
+  setMicEnabled: (micEnabled) =>
+    set((state) => (state.session ? { session: { ...state.session, micEnabled } } : state)),
+  setAudioEnabled: (audioEnabled) =>
+    set((state) => (state.session ? { session: { ...state.session, audioEnabled } } : state)),
+  toSummary: (status) => {
     const session = get().session;
     if (!session) return null;
-    const summary: SessionSummary = {
+    const elapsed = computeElapsedSeconds(session.startedAt, session.serverState.endedAt);
+    return {
       id: session.id,
       role: session.config.role,
-      createdAt: session.startedAt,
-      durationMinutes: Math.max(1, Math.round(session.elapsedSeconds / 60)),
+      createdAt: session.startedAt ?? new Date().toISOString(),
+      durationMinutes: Math.max(1, Math.round(elapsed / 60)),
       status,
-      config: { ...session.config, cv: session.config.cv ? { ...session.config.cv } : null, jobDescription: "" },
+      config: { ...session.config, cv: null, jobDescription: "" },
       turnCount: session.turns.length,
       mock: true,
     };
-    set({ session: { ...session, phase: "ended", transcriptOpen: false } });
-    return summary;
   },
   clear: () => set({ session: null }),
 }));

@@ -85,10 +85,11 @@ export const interviewRoutes: FastifyPluginCallbackTypebox = (app, _options, don
         response: { 201: InterviewResponseSchema }
       }
     },
-    async (request, reply) =>
-      reply
-        .code(201)
-        .send(successBody(request, await service.create(request.user.id, request.body)))
+    async (request, reply) => {
+      const created = await service.create(request.user.id, request.body)
+      if (created.status === "READY") void sessions.prewarm(request.user.id, created.id)
+      return reply.code(201).send(successBody(request, created))
+    }
   )
 
   app.get(

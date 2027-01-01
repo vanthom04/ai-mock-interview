@@ -34,6 +34,35 @@ const setup = (...responses: Response[]) => {
 }
 
 describe("Gemini LLM", () => {
+  it("dùng model phỏng vấn riêng, chuyển model khi 429 và giữ model gốc cho JD", async () => {
+    const fetchFn = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(new Response(null, { status: 429 }))
+      .mockResolvedValueOnce(reply(JSON.stringify(samplePlan("TECHNICAL", "vi"))))
+      .mockResolvedValueOnce(reply(JSON.stringify(summary)))
+    const llm = createGeminiLlm({
+      apiKey: "test",
+      model: "base-model",
+      interviewModel: "fast-model",
+      interviewFallbackModel: "backup-model",
+      fetchFn
+    })
+    await llm.planInterview({
+      role: "BACKEND", level: "JUNIOR", interviewType: "TECHNICAL", language: "vi",
+      durationMinutes: 30, maxQuestions: 8,
+      candidate: { skills: [], experience: [], projects: [], education: [], gaps: [] }, jd: null
+    })
+    await llm.summarizeJd("JD")
+    expect(
+      fetchFn.mock.calls.map(([url]) =>
+        typeof url === "string" ? url : url instanceof URL ? url.href : url.url
+      )
+    ).toEqual([
+      expect.stringContaining("/fast-model:generateContent"),
+      expect.stringContaining("/backup-model:generateContent"),
+      expect.stringContaining("/base-model:generateContent")
+    ])
+  })
+
   it("gửi JD tách khỏi chỉ dẫn, khóa nằm ở header, trả kết quả đúng schema", async () => {
     const { llm, fetchFn, requestBody } = setup(reply(JSON.stringify(summary)))
 

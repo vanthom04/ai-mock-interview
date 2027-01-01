@@ -31,7 +31,7 @@ e2e/                   Playwright critical flows
 ```
 
 `src/shared/api/api-client.ts` gọi API và kiểm tra response bằng schema ở
-`@mock-interview/contracts`. Trang đo C1 dùng chung API phiên. Phòng phỏng vấn vẫn dùng mock trong khi chờ tích hợp giao diện F3.
+`@mock-interview/contracts`. Trang đo C1 dùng chung API phiên. Phòng phỏng vấn (F3) gọi trực tiếp các endpoint bắt đầu, trả lời, khôi phục câu kế và kết thúc qua `interview-api.ts`.
 
 ## API phòng phỏng vấn (F3)
 
@@ -60,12 +60,10 @@ chạy trên tất cả package có khai báo script tương ứng.
 
 - Đăng ký, đăng nhập, khôi phục phiên và đăng xuất dùng `@neon/auth@0.9.0`;
   cần cấu hình runtime trước khi dùng Neon thật. Không có fallback tài khoản demo.
-- CV, câu hỏi phỏng vấn, transcript và báo cáo dùng mock; CV không gửi tới API.
+- Hồ sơ, CV, JD tùy chọn, tạo phiên (F2) và phòng phỏng vấn (F3) đã nối API thật; trang báo cáo chấm điểm và lịch sử từ API đang chờ F5.
 - Nhận dạng giọng nói dùng Web Speech API do trình duyệt cung cấp. Ứng dụng
   không lưu bản ghi âm trên máy chủ; việc xử lý âm thanh có thể tùy thuộc dịch
   vụ nhận dạng của trình duyệt.
-- API đã có hồ sơ, CV, JD và phiên phỏng vấn text nhưng web chưa nối. Cách gọi
-  xem `docs/api-frontend-guide.md`.
 
 ## F1 #9: cấu hình và kiểm thử thật
 
