@@ -152,7 +152,9 @@ describe("phiên phỏng vấn text", () => {
       durationMinutes: 30, language: "vi"
     })
     expect(created.statusCode).toBe(201)
-    await vi.waitFor(() => expect(mocks.planInterview).toHaveBeenCalledOnce())
+    await vi.waitFor(() => {
+      expect(mocks.planInterview).toHaveBeenCalledOnce()
+    })
     expect((await call("POST", `${base}/start`)).statusCode).toBe(200)
     expect(mocks.planInterview).toHaveBeenCalledOnce()
   })
@@ -166,7 +168,9 @@ describe("phiên phỏng vấn text", () => {
       durationMinutes: 30, language: "vi"
     })
     expect(created.statusCode).toBe(201)
-    await vi.waitFor(() => expect(mocks.planInterview).toHaveBeenCalledOnce())
+    await vi.waitFor(() => {
+      expect(mocks.planInterview).toHaveBeenCalledOnce()
+    })
     expect((await call("POST", `${base}/start`)).statusCode).toBe(200)
     expect(mocks.planInterview).toHaveBeenCalledTimes(2)
   })

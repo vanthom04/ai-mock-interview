@@ -52,7 +52,11 @@ describe("Gemini LLM", () => {
       candidate: { skills: [], experience: [], projects: [], education: [], gaps: [] }, jd: null
     })
     await llm.summarizeJd("JD")
-    expect(fetchFn.mock.calls.map(([url]) => String(url))).toEqual([
+    expect(
+      fetchFn.mock.calls.map(([url]) =>
+        typeof url === "string" ? url : url instanceof URL ? url.href : url.url
+      )
+    ).toEqual([
       expect.stringContaining("/fast-model:generateContent"),
       expect.stringContaining("/backup-model:generateContent"),
       expect.stringContaining("/base-model:generateContent")
